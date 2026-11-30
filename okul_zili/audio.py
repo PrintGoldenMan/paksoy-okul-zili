@@ -22,6 +22,7 @@ except ImportError as exc:
 
 _mixer_lock = threading.Lock()
 MAX_FULL_SECONDS = 15 * 60   # «sonuna kadar» çalan ek ziller için güvenlik sınırı
+_PREVIEW_KINDS = ("sound", "trysay", "file")   # yalnızca önizleme istekleri (gerçek zil değil)
 
 
 def _ensure_mixer() -> bool:
@@ -165,20 +166,21 @@ class Player:
         return drained
 
     def stop_preview(self) -> None:
-        """Yalnızca ayarlar penceresinden başlatılan deneme seslerini durdurur; gerçek zillere dokunmaz."""
-        if self._current_kind in ("sound", "trysay", "file"):
-            self.stop()
-        else:
-            pending = []
-            try:
-                while True:
-                    item = self._queue.get_nowait()
-                    if item[1] not in ("sound", "trysay", "file"):
-                        pending.append(item)
-            except queue.Empty:
-                pass
-            for item in pending:
-                self._queue.put(item)
+        """Yalnızca deneme seslerini durdurur (ayarlar ve ses testi); gerçek zillere dokunmaz.
+        Çalan bir deneme varsa kesilir; kuyrukta bekleyen gerçek zil olayları yerinde kalır."""
+        old_gen = self._gen
+        if self._current_kind in _PREVIEW_KINDS:
+            self._gen += 1          # çalan deneme sesini iptal eder (nesil değişir)
+        pending = []
+        try:
+            while True:
+                item = self._queue.get_nowait()
+                if item[1] not in _PREVIEW_KINDS and item[0] == old_gen:
+                    pending.append(item)
+        except queue.Empty:
+            pass
+        for gen, kind, a, b in pending:
+            self._queue.put((self._gen, kind, a, b))
 
     # -- iç işleyiş --------------------------------------------------------
 

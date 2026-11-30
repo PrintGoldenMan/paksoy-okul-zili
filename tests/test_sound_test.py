@@ -70,5 +70,21 @@ class TestSoundsTests(unittest.TestCase):
         self.assertEqual(test_sounds.path("kisa").stat().st_mtime_ns, mtime)
 
 
+class TestStopPreview(unittest.TestCase):
+    def test_stop_preview_keeps_queued_real_bell(self):
+        import queue
+        from okul_zili import audio
+        player = audio.Player(lambda: {"master_volume": 100})
+        player._queue = queue.Queue()     # oynatıcı iş parçacığını bozmadan kuyruğu elle kur
+        player._current_kind = "file"     # bir deneme sesi çalıyor
+        player._queue.put((player._gen, "file", "deneme.wav", (0.0, None, None, "")))
+        player._queue.put((player._gen, "event", "zil", True))   # arkasında gerçek zil bekliyor
+        gen = player._gen
+        player.stop_preview()
+        self.assertGreater(player._gen, gen)                    # çalan deneme iptal edildi
+        self.assertEqual([item[1:3] for item in list(player._queue.queue)], [("event", "zil")])
+        self.assertEqual(list(player._queue.queue)[0][0], player._gen)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -150,6 +150,16 @@ def _write(path, left, right, level_db):
     tmp.replace(path)
 
 
+def _remove_stale(key, current):
+    """Aynı deneme sesinin eski sürüm dosyalarını ve yarım kalmış (.part) kalıntılarını siler."""
+    for old in current.parent.glob(f"{key}-*"):
+        if old != current:
+            try:
+                old.unlink()
+            except OSError:   # ör. Windows'ta başka bir süreç kullanıyorsa sonra yine denenir
+                pass
+
+
 def path(key):
     """Deneme sesinin WAV dosyası (yoksa üretilir; ilk seferde ~1 sn sürebilir)."""
     for k, _title, _desc, make, level in TESTS:
@@ -159,6 +169,7 @@ def path(key):
                 if not target.exists():
                     left, right = make()
                     _write(target, left, right, level)
+                    _remove_stale(key, target)
                     log.info("Deneme sesi üretildi: %s", target.name)
             return target
     raise KeyError(key)

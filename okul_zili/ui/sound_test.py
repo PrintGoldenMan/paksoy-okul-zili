@@ -67,11 +67,13 @@ class SoundTestDialog(ctk.CTkToplevel):
         ctk.CTkButton(bottom, text="Kapat", width=100, fg_color="transparent", border_width=1,
                       text_color=theme.TEXT, command=self._close).pack(side="right")
         ctk.CTkButton(bottom, text="■  Durdur", width=110, fg_color=theme.DANGER, hover_color=theme.DANGER_HOVER,
-                      command=self.app.player.stop_preview).pack(side="right", padx=8)
+                      command=self._stop).pack(side="right", padx=8)
 
         self._message = ""
         self.bind("<Escape>", lambda e: self._close())
-        self.after(50, lambda: (center_over(self), self.lift(), self.focus_force()))
+        self._center_job = self.after(50, lambda: (center_over(self), self.lift(), self.focus_force()))
+        self._poll_job = None
+        self._req = 0          # son deneme isteğinin sırası: üretilmekte olan eski istek çalmaz
         self._poll()
 
     # -- yapı --------------------------------------------------------------------
@@ -103,12 +105,16 @@ class SoundTestDialog(ctk.CTkToplevel):
         if self._blocked():
             return
         self._message = "Hazırlanıyor…"
+        self._req += 1
+        req = self._req
 
         def work():   # ses dosyası henüz üretilmediyse arayüz donmasın
             try:
                 path = test_sounds.path(key)
             except Exception:  # noqa: BLE001
                 self._message = "Deneme sesi hazırlanamadı."
+                return
+            if req != self._req:   # bu arada başka bir deneme istendi, Durdur ya da kapatma geldi
                 return
             if not self.app.player.preview_file(path, label=f"Ses testi: {test_sounds.NAMES[key]}"):
                 self._message = "Tören sürerken ses denemesi yapılamaz."
@@ -153,8 +159,21 @@ class SoundTestDialog(ctk.CTkToplevel):
         levels += "\nZil çalarken denemeyin: deneme sesi, gerçek zil bitince çalar."
         if self.levels.cget("text") != levels:
             self.levels.configure(text=levels)
-        self.after(250, self._poll)
+        self._poll_job = self.after(250, self._poll)
+
+    def _stop(self):
+        self._req += 1         # üretilmekte olan deneme de çalmasın
+        self.app.player.stop_preview()
 
     def _close(self):
-        self.app.player.stop_preview()   # yalnızca deneme seslerini durdurur, gerçek zillere dokunmaz
+        self._stop()           # yalnızca deneme seslerini durdurur, gerçek zillere dokunmaz
         self.destroy()
+
+    def destroy(self):
+        for job in (self._center_job, self._poll_job):   # kapanınca bekleyen zamanlayıcılar iptal edilir
+            if job is not None:
+                try:
+                    self.after_cancel(job)
+                except Exception:  # noqa: BLE001
+                    pass
+        super().destroy()
