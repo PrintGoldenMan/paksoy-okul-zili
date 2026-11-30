@@ -48,7 +48,7 @@ class DesktopExecTests(unittest.TestCase):
 class LinuxUpdateTests(unittest.TestCase):
     """Linux'ta kendini güncelleme: paketteki SHA256SUMS denetlenir, indirilen paket silinir."""
 
-    def _run(self, tmp, corrupt):
+    def _run(self, tmp, corrupt, tools=False):
         import hashlib
         import io
         import shutil
@@ -58,12 +58,22 @@ class LinuxUpdateTests(unittest.TestCase):
         os.makedirs(os.path.dirname(exe))
         with open(exe, "wb") as f:
             f.write(b"eski")
+        if tools:   # kur.sh ile kurulmuş: sürüm dosyası ve eski yönetim aracı var
+            for name in (".okulzili.surum", "okulzili-yonet"):
+                with open(os.path.join(tmp, "kurulu", name), "w") as f:
+                    f.write("eski")
         data = os.urandom(1_100_000)
         package = os.path.join(tmp, "paket.tar.gz")
         with tarfile.open(package, "w:gz") as tar:
             digest = hashlib.sha256(b"baska" if corrupt else data).hexdigest()
-            for name, content in (("OkulZili-Linux-9.9/okulzili", data),
-                                  ("OkulZili-Linux-9.9/SHA256SUMS", f"{digest}  okulzili\n".encode())):
+            yonet = b"#!/usr/bin/env bash\necho yeni\n"
+            entries = [("OkulZili-Linux-9.9/okulzili", data),
+                       ("OkulZili-Linux-9.9/okulzili-yonet.sh", yonet),
+                       ("OkulZili-Linux-9.9/kur.sh", b"bozuk"),          # SHA256 tutmuyor: yazılmamalı
+                       ("OkulZili-Linux-9.9/SHA256SUMS",
+                        f"{digest}  okulzili\n{hashlib.sha256(yonet).hexdigest()}  okulzili-yonet.sh\n"
+                        f"{'0' * 64}  kur.sh\n".encode())]
+            for name, content in entries:
                 info = tarfile.TarInfo(name)
                 info.size = len(content)
                 tar.addfile(info, io.BytesIO(content))
@@ -90,6 +100,16 @@ class LinuxUpdateTests(unittest.TestCase):
             launched, popen = self._run(tmp, corrupt=False)
             self.assertTrue(launched)
             popen.assert_called_once()
+
+    def test_management_tool_refreshed_with_program(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            launched, _popen = self._run(tmp, corrupt=False, tools=True)
+            self.assertTrue(launched)
+            folder = os.path.join(tmp, "kurulu")
+            with open(os.path.join(folder, "okulzili-yonet")) as f:
+                self.assertIn("echo yeni", f.read())
+            self.assertTrue(os.access(os.path.join(folder, "okulzili-yonet"), os.X_OK))
+            self.assertFalse(os.path.exists(os.path.join(folder, ".okulzili-kur.sh")))   # bozuk kur.sh yazılmadı
 
     def test_checksum_mismatch_refused(self):
         with tempfile.TemporaryDirectory() as tmp:

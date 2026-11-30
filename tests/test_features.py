@@ -4,6 +4,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 import zipfile
 
 from okul_zili import backup, config, library, meb_takvim, schedule, sounds, system, updater
@@ -124,6 +125,26 @@ class UpdaterTests(unittest.TestCase):
         self.assertGreater(updater.version_tuple("1.10.0"), updater.version_tuple("1.9.3"))
         self.assertEqual(updater.version_tuple("v1.2.0"), (1, 2, 0))
         self.assertEqual(updater.install_kind(), "source")
+
+    def test_pick_release_skips_releases_without_this_platform(self):
+        def rel(tag, *names, **extra):
+            return dict({"tag_name": tag, "html_url": f"https://x/{tag}",
+                         "assets": [{"name": n, "browser_download_url": f"https://x/{n}"} for n in names]}, **extra)
+        releases = [
+            rel("v1.6.1", "OkulZili-Linux-x86_64-1.6.1.tar.gz"),                  # yalnızca Linux
+            rel("v1.7.0", "OkulZili-Kurulum-1.7.0.exe", draft=True),               # taslak: sayılmaz
+            rel("v1.6.0", "OkulZili-Kurulum-1.6.0.exe", "OkulZili-Tasinabilir-1.6.0.exe",
+                "OkulZili-Linux-x86_64-1.6.0.tar.gz"),
+        ]
+        with mock.patch("platform.machine", return_value="x86_64"):
+            self.assertEqual(updater.pick_release(releases, "linux", "1.6.0")["version"], "1.6.1")
+            self.assertIsNone(updater.pick_release(releases, "installer", "1.6.0"))
+            self.assertIsNone(updater.pick_release(releases, "portable", "1.6.0"))
+            win = updater.pick_release(releases, "installer", "1.5.0")
+            self.assertEqual(win["version"], "1.6.0")
+            self.assertTrue(win["installer"].endswith("Kurulum-1.6.0.exe"))
+            self.assertIsNone(updater.pick_release(releases, "linux", "1.6.1"))
+            self.assertIsNone(updater.pick_release({"message": "rate limit"}, "linux", "1.0.0"))
 
 
 if __name__ == "__main__":

@@ -12,12 +12,19 @@ on:
         description: "Derledikten sonra GitHub sürümü (Release) olarak yayınla"
         type: boolean
         default: true
+      platform:
+        description: "Hangi sistemler için? «hepsi» = Windows + Linux; «linux» = yalnızca Linux paketi (Windows'taki programlar bu sürümü görmez)"
+        type: choice
+        options: [hepsi, linux]
+        default: hepsi
 
 permissions:
   contents: write
 
 jobs:
   build:
+    # Yalnızca Linux sürümünde Windows derlemesi atlanır.
+    if: github.event_name != 'workflow_dispatch' || inputs.platform != 'linux'
     runs-on: windows-latest
     outputs:
       version: ${{ steps.ver.outputs.version }}
@@ -114,6 +121,8 @@ jobs:
   # 24.04 ve sonrası (26.04 dahil) ile aynı ya da daha yeni glibc'li dağıtımlarda çalışır.
   linux:
     runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
     steps:
       - uses: actions/checkout@v4
 
@@ -170,12 +179,13 @@ jobs:
           P=OkulZili-Linux-$V
           mkdir -p "$P"
           cp dist/okulzili "$P/okulzili"
-          cp installer/linux/kur.sh installer/linux/BENIOKU.txt "$P/"
+          cp installer/linux/kur.sh installer/linux/okulzili-yonet.sh installer/linux/BENIOKU.txt "$P/"
           cp assets/okul_zili.png "$P/okulzili.png"
-          chmod +x "$P/okulzili" "$P/kur.sh"
+          chmod +x "$P/okulzili" "$P/kur.sh" "$P/okulzili-yonet.sh"
+          bash -n "$P/kur.sh" && bash -n "$P/okulzili-yonet.sh"
           test "$("$P/okulzili" --version)" = "$V"   # SURUM dosyası yoksa kur.sh sürümü böyle okur
           echo "$V" > "$P/SURUM"                      # kur.sh sürümü programı çalıştırmadan buradan okur
-          (cd "$P" && sha256sum okulzili okulzili.png SURUM > SHA256SUMS)
+          (cd "$P" && sha256sum okulzili okulzili.png okulzili-yonet.sh SURUM > SHA256SUMS)
           tar czf "dist/OkulZili-Linux-x86_64-$V.tar.gz" "$P"
           ls -la dist
 
@@ -187,15 +197,21 @@ jobs:
 
   publish:
     needs: [build, linux]
-    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.publish)
+    # Yalnızca Linux sürümünde Windows derlemesi atlandığı için «always()» ile sonuçlar elle denetlenir.
+    if: >-
+      always() && needs.linux.result == 'success' &&
+      (needs.build.result == 'success' || (needs.build.result == 'skipped' && inputs.platform == 'linux')) &&
+      (github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.publish))
     runs-on: ubuntu-latest
+    env:
+      YALNIZ_LINUX: ${{ github.event_name == 'workflow_dispatch' && inputs.platform == 'linux' }}
     steps:
       # Elle çalıştırmada yayınlanmış bir sürümün dosyaları aynı etiketle sessizce değiştirilmesin.
       - name: Bu sürüm daha önce yayınlanmış mı?
         if: github.ref_type != 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.build.outputs.version }}
+          VERSION: ${{ needs.linux.outputs.version }}
         run: |
           if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             echo "::error::v$VERSION sürümü zaten yayınlanmış. Yayınlanmış dosyalar değiştirilmez; önce okul_zili/__init__.py içindeki sürüm numarasını artırın."
@@ -209,13 +225,16 @@ jobs:
           path: dist
           merge-multiple: true
 
+      # Yalnızca Linux sürümü «en son sürüm» (latest) yapılmaz: indirme sayfası ve eski Windows programları
+      # Windows dosyası olan son sürümü göstermeye devam eder. Yeni programlar sürüm listesine bakar.
       - name: GitHub sürümü yayınla
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ needs.build.outputs.version }}
+          tag_name: v${{ needs.linux.outputs.version }}
           target_commitish: ${{ github.sha }}
-          name: Okul Zili ${{ needs.build.outputs.version }}
-          body_path: installer/SURUM_NOTLARI.md
+          name: Okul Zili ${{ needs.linux.outputs.version }}${{ env.YALNIZ_LINUX == 'true' && ' (Linux)' || '' }}
+          body_path: ${{ env.YALNIZ_LINUX == 'true' && 'installer/SURUM_NOTLARI_LINUX.md' || 'installer/SURUM_NOTLARI.md' }}
+          make_latest: ${{ env.YALNIZ_LINUX == 'true' && 'false' || 'true' }}
           files: |
             dist/OkulZili-Kurulum-*.exe
             dist/OkulZili-Tasinabilir-*.exe

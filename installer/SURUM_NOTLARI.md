@@ -36,7 +36,16 @@ Oynatma listesi bağlantısı yapıştırılırsa program iki kez uyarır.
 **OkulZili-Linux-x86_64-….tar.gz** dosyasını indirip açın; klasörde uçbirimde `bash kur.sh` yazın (yönetici izni
 gerekmez; eski sürüm varsa ayarlar korunarak güncellenir). Program uygulama menüsüne eklenir: Eğitim → Okul Zili. Ayrıntılar paketteki BENIOKU.txt dosyasında.
 
-### Bu sürümde yeni (1.6.0)
+### Bu sürümde yeni (1.6.1 – yalnızca Linux)
+- **`okulzili-yonet`**: Linux'ta uçbirimden yönetim aracı. Kurulu sürümü GitHub'daki en yeni sürümle karşılaştırır;
+  kurar, günceller, belirli bir sürüme döner, kaldırır (ayarlar ve sesler kalsın mı / yedeklenip silinsin mi diye
+  sorar), yedek alır ve geri yükler, sıfırlar, programı başlatır/durdurur, kayıtları ve sistemi denetler.
+  Yalnızca `okulzili-yonet` yazılırsa menü açılır.
+- Program yeni sürümü ararken artık bu bilgisayar için dosyası olan en yeni sürüme bakar (yalnızca bir işletim
+  sistemi için yayınlanan sürümler diğerine önerilmez).
+- Windows'ta değişiklik yok; Windows için en son sürüm 1.6.0'dır.
+
+### 1.6.0
 - **Ses Testi** (ana ekranın sağ altında «🔊 Ses testi», ya da Ayarlar'da ses düzeyinin yanında): hoparlörleri
   yumuşak çan ve marimba tınılarıyla dener: kısa, uzun, yüksek, kısık, yalnız sol, yalnız sağ, soldan sağa, kalın
   (bas) ve ince (tiz) sesler. Okulun zil sesleri ve sesli anons da buradan denenir. Bilgisayarın ses düzeyi ve sessiz

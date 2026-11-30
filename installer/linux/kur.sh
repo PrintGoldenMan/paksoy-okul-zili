@@ -6,11 +6,14 @@
 #   bash kur.sh --denetle          Yalnızca sistemi denetler, hiçbir şeyi değiştirmez
 #   bash kur.sh --sifirla-ayarlar  Kurarken ayarları sıfırlar (sesler kalır; eski ayarlar yedeklenir)
 #   bash kur.sh --sifirla-hepsi    Kurarken her şeyi sıfırlar (ayarlar + sesler; eski klasör yedeklenir)
+#   bash kur.sh --koru             Ayarlar ve sesler hakkında sormadan korur
 #   bash kur.sh --kaldir           Programı kaldırır (ayarlar ve sesler kalır)
 #   bash kur.sh --kaldir --verileri-de-sil   Programı ve bütün verilerini kaldırır
 #   bash kur.sh --evet             Hiçbir şey sormaz, önerilen seçenekleri kullanır
 #   bash kur.sh --yonetici-olarak  root kullanıcısının kendisine kurmak için (sudo ile kurmayın)
 #   bash kur.sh --yardim
+#
+# Kurulumla birlikte uçbirim aracı «okulzili-yonet» de kurulur (sürüm denetimi, güncelleme, yedek, kaldırma…).
 #
 # Program ~/.local/bin/okulzili olarak kurulur ve uygulama menüsüne eklenir. Ayarlar ve sesler
 # ~/.local/share/OkulZili (eski sürümlerde ~/.okul_zili) klasöründedir.
@@ -49,10 +52,11 @@ for arg in "$@"; do
         --denetle) ISLEM="denetle" ;;
         --sifirla-ayarlar) SIFIRLA="ayarlar" ;;
         --sifirla-hepsi) SIFIRLA="hepsi" ;;
+        --koru) SIFIRLA="koru" ;;
         --verileri-de-sil) VERILERI_SIL=1 ;;
         --evet|-y) EVET=1 ;;
         --yonetici-olarak) YONETICI=1 ;;
-        --yardim|-h|--help) sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        --yardim|-h|--help) sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "Bilinmeyen seçenek: $arg (yardım için: bash kur.sh --yardim)" >&2; exit 2 ;;
     esac
 done
@@ -415,6 +419,12 @@ MASAUSTU
     var update-desktop-database && update-desktop-database "$UYGULAMALAR" >/dev/null 2>&1
     var gtk-update-icon-cache && gtk-update-icon-cache -q "$VERI_KOK/icons/hicolor" >/dev/null 2>&1
     iyi "Program kuruldu: $PROGRAM (menü: Eğitim → Okul Zili)"
+    # Uçbirim yönetim aracı ve bu betiğin kopyası (internet olmadan kaldırma / sistem denetimi için)
+    if [ -f "$PAKET_DIZINI/okulzili-yonet.sh" ]; then
+        install -m 755 "$PAKET_DIZINI/okulzili-yonet.sh" "$BIN/okulzili-yonet" \
+            && iyi "Yönetim aracı kuruldu: okulzili-yonet (sürüm denetimi, güncelleme, yedek, kaldırma)"
+    fi
+    [ "${BASH_SOURCE[0]}" -ef "$BIN/.okulzili-kur.sh" ] || install -m 644 "${BASH_SOURCE[0]}" "$BIN/.okulzili-kur.sh" 2>/dev/null
 }
 
 otomatik_baslatma() {
@@ -503,7 +513,13 @@ kur() {
         iyi "Program açılıyor."
     fi
     [ "$UYARILAR" -gt 0 ] && bilgi "Yukarıda $UYARILAR uyarı var; ziller yine de çalışır."
-    bilgi "Kaldırmak için: bash kur.sh --kaldir"
+    if [ -x "$BIN/okulzili-yonet" ]; then
+        local yonet="okulzili-yonet"
+        case ":$PATH:" in *":$BIN:"*) ;; *) yonet="$BIN/okulzili-yonet";; esac   # ~/.local/bin yeni oturumda yola eklenir
+        bilgi "Güncelleme, yedek, kaldırma için uçbirimde: $yonet  (bütün komutlar: okulzili-yonet --yardim)"
+    else
+        bilgi "Kaldırmak için: bash kur.sh --kaldir"
+    fi
 }
 
 # -- kaldırma ----------------------------------------------------------------------------------------
@@ -513,7 +529,8 @@ kaldir() {
     evet_mi "  Okul Zili kaldırılsın mı?" E || { bilgi "Vazgeçildi."; exit 0; }
     durdur
     if var systemctl; then systemctl --user disable --now "$BEKCI.timer" >/dev/null 2>&1 || true; fi
-    rm -f "$PROGRAM" "$SURUM_DOSYASI" "$MASAUSTU" "$SIMGELER/okulzili.png" "$OTOMATIK" "$SYSTEMD/$BEKCI.service" "$SYSTEMD/$BEKCI.timer"
+    rm -f "$PROGRAM" "$SURUM_DOSYASI" "$MASAUSTU" "$SIMGELER/okulzili.png" "$OTOMATIK" "$SYSTEMD/$BEKCI.service" "$SYSTEMD/$BEKCI.timer" \
+          "$BIN/okulzili-yonet" "$BIN/.okulzili-kur.sh"
     var systemctl && systemctl --user daemon-reload >/dev/null 2>&1
     var update-desktop-database && update-desktop-database "$UYGULAMALAR" >/dev/null 2>&1
     iyi "Program kaldırıldı."

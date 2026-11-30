@@ -164,7 +164,7 @@ Kurulum gerektirmeyen **`OkulZili-Tasinabilir-….exe`** de aynı sayfadadır.
 
 ## Kurulum (Linux: Lubuntu, Ubuntu, Mint, Debian…)
 
-[**Sürümler (Releases)**](../../releases/latest) sayfasından **`OkulZili-Linux-x86_64-….tar.gz`** dosyasını
+[**Sürümler (Releases)**](../../releases) sayfasından en yeni **`OkulZili-Linux-x86_64-….tar.gz`** dosyasını
 indirip açın. Açılan klasörde bir uçbirim (terminal) açıp şunu yazın (yönetici izni gerekmez):
 
 ```sh
@@ -179,6 +179,26 @@ bash kur.sh --evet             # hiçbir şey sormaz
 kapalı olup olmadığı, uyku engeli, systemd, yazı tipleri, boş yer, internet), kurulu sürümü bulup günceller, açık
 olan programı kapatıp yeni sürümle yeniden açar, eski kopyaları gösteren kayıtları düzeltir, paket bütünlüğünü SHA256
 ile doğrular ve isterseniz ayarları ya da her şeyi (yedekleyerek) sıfırlar.
+
+### Uçbirimden yönetim: `okulzili-yonet`
+
+Kurulumla birlikte `okulzili-yonet` komutu da gelir (1.6.1 ve sonrası). Paketi bir daha elle indirmeniz gerekmez:
+kurulu sürümü GitHub'daki en yeni sürümle karşılaştırır, paketi indirip SHA256 ile doğrular ve kurar. Yalnızca
+`okulzili-yonet` yazılırsa ne yapmak istediğinizi bir menüden sorar.
+
+```sh
+okulzili-yonet                 # menü
+okulzili-yonet durum           # kurulu sürüm, en yeni sürüm, program açık mı, veri klasörü
+okulzili-yonet guncelle        # en yeni sürüme güncelle (ayarlar korunur, önce yedeklenir; açık program yeniden açılır)
+okulzili-yonet kur 1.6.0       # belirli bir sürümü kur / eski sürüme dön (ayarlar korunsun mu diye sorar)
+okulzili-yonet kaldir          # kaldır: ayarlar ve sesler kalsın mı, yedeklenip mi silinsin, silinsin mi diye sorar
+okulzili-yonet yedekle         # ayarlar + sesler → ~/OkulZili-yedek-….tar.gz
+okulzili-yonet geri-yukle DOSYA
+okulzili-yonet sifirla         # ayarları ya da her şeyi sıfırla (eskisi kenara alınır, silinmez)
+okulzili-yonet baslat | durdur | yeniden-baslat | otomatik ac|kapat
+okulzili-yonet surumler | notlar [SÜRÜM] | gunluk | sistem | temizle | kendini-guncelle
+okulzili-yonet guncelle --evet # hiçbir şey sormadan (ör. zamanlanmış görevde)
+```
 
 Kurmadan denemek için klasördeki `./okulzili` dosyasını çalıştırmanız yeterlidir. Paket Ubuntu 24.04'te
 derlenir; **Lubuntu/Ubuntu 24.04, 26.04** ve aynı ya da daha yeni sistemlerde Python kurmadan çalışır.
@@ -195,7 +215,7 @@ Linux'ta farklı olanlar:
 | Bilgisayar açılınca | Pencere açılmadan, simge olarak başlar (Ayarlar → Genel) |
 | İnternetsiz sesli anons | `espeak-ng` (Türkçe sesi var): `sudo apt install espeak-ng` |
 | «Ses ayarlarını aç» düğmesi | `pavucontrol-qt` / `pavucontrol` |
-| Güncelleme | «Güncelleme var» düğmesi yeni paketi indirip programı yeniler ve yeniden açar |
+| Güncelleme | «Güncelleme var» düğmesi yeni paketi indirip programı yeniler ve yeniden açar; uçbirimde `okulzili-yonet guncelle` |
 | Veriler | `~/.local/share/OkulZili` |
 
 Kaynak koddan çalıştırmak için: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt &&
@@ -207,6 +227,9 @@ Kaynak koddan çalıştırmak için: `python3 -m venv .venv && .venv/bin/pip ins
 (ör. `git tag v1.0.1 && git push origin v1.0.1`). GitHub Actions kurulum programını Windows'ta, Linux paketini
 Ubuntu'da derler,
 testleri ve açılış denetimini çalıştırır ve sürümü otomatik olarak yayınlar (`.github/workflows/release.yml`).
+Actions sekmesinden «Run workflow» ile elle de yayınlanabilir; **platform: linux** seçilirse yalnızca Linux paketi
+yayınlanır (sürüm notları `installer/SURUM_NOTLARI_LINUX.md`). Böyle bir sürüm «en son sürüm» yapılmaz; Windows'taki
+programlar onu görmez, Linux'taki programlar ve `okulzili-yonet` sürüm listesine baktığı için görür.
 
 ### Kendiniz derlemek isterseniz: tek dosya (.exe)
 
@@ -265,7 +288,7 @@ python -m unittest discover -s tests    # testleri çalıştırır
 | `okul_zili/downloader.py` | yt-dlp ile indirme, ffmpeg ile Opus'a dönüştürme, yt-dlp/Deno güncelleme |
 | `okul_zili/tts.py` | Türkçe sesli anons (edge-tts / pyttsx3 / Linux'ta espeak-ng) |
 | `okul_zili/ui/` | Arayüz (customtkinter) |
-| `installer/` | Windows kurulumu (Inno Setup), Linux kurulum betiği (`linux/kur.sh`), sürüm notları |
+| `installer/` | Windows kurulumu (Inno Setup), Linux kurulum betiği (`linux/kur.sh`), yönetim aracı (`linux/okulzili-yonet.sh`), sürüm notları |
 | `tools/gomulu_sesler_olustur.py` | Tören seslerini programa gömer |
 
 ### Tören seslerini değiştirme

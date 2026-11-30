@@ -28,7 +28,7 @@ from . import GITHUB_REPO, __version__, paths
 log = logging.getLogger(__name__)
 
 REPO = GITHUB_REPO
-LATEST_API = f"https://api.github.com/repos/{REPO}/releases/latest"
+RELEASES_API = f"https://api.github.com/repos/{REPO}/releases?per_page=30"
 NO_WINDOW = 0x08000000
 
 
@@ -52,26 +52,48 @@ def install_kind() -> str:
     return "portable"
 
 
-def check_latest(timeout=15):
-    """En son sürüm bilgisi; bu sürümden yeni değilse ya da internet yoksa None."""
-    req = urllib.request.Request(LATEST_API, headers={"User-Agent": "OkulZili",
-                                                      "Accept": "application/vnd.github+json"})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        data = json.load(resp)
-    tag = data.get("tag_name") or ""
-    version = tag.lstrip("vV")
-    if version_tuple(version) <= version_tuple(__version__):
-        return None
-    assets = {a.get("name", ""): a.get("browser_download_url") for a in data.get("assets", [])}
+def _release_info(data):
+    """Bir GitHub sürüm kaydından sürüm numarası, sayfa, notlar ve bu bilgisayara uygun indirme adresleri."""
+    import platform
+    assets = {a.get("name", ""): a.get("browser_download_url") for a in data.get("assets") or []}
     installer = next((u for n, u in assets.items() if n.startswith("OkulZili-Kurulum") and n.endswith(".exe")), None)
     portable = next((u for n, u in assets.items() if n.startswith("OkulZili-Tasinabilir") and n.endswith(".exe")),
                     None)
-    import platform
     arch = "aarch64" if platform.machine().lower() in ("arm64", "aarch64") else "x86_64"
     linux = next((u for n, u in assets.items() if n.startswith(f"OkulZili-Linux-{arch}") and n.endswith(".tar.gz")),
                  None)
-    return {"version": version, "page": data.get("html_url"), "notes": data.get("body") or "",
-            "installer": installer, "portable": portable, "linux": linux}
+    return {"version": (data.get("tag_name") or "").lstrip("vV"), "page": data.get("html_url"),
+            "notes": data.get("body") or "", "installer": installer, "portable": portable, "linux": linux}
+
+
+def pick_release(releases, kind, current=__version__):
+    """Bu kurulum türü için dosyası olan en yeni sürüm (şu ankinden yeni değilse None).
+
+    Bazı sürümler yalnızca bir işletim sistemi için yayınlanır (ör. 1.6.1 yalnızca Linux). Bu yüzden
+    «en son sürüm» yerine sürüm listesine bakılır: Windows'ta yalnızca Linux paketi olan sürüm önerilmez,
+    Linux'ta da önerilir.
+    """
+    best = None
+    for data in releases or []:
+        if not isinstance(data, dict) or data.get("draft") or data.get("prerelease"):
+            continue
+        info = _release_info(data)
+        usable = {"installer": info["installer"], "portable": info["portable"],
+                  "linux": info["linux"]}.get(kind, True)
+        if not usable or version_tuple(info["version"]) <= version_tuple(current):
+            continue
+        if best is None or version_tuple(info["version"]) > version_tuple(best["version"]):
+            best = info
+    return best
+
+
+def check_latest(timeout=15):
+    """Bu bilgisayar için yayınlanmış en yeni sürüm; bu sürümden yeni değilse ya da internet yoksa None."""
+    req = urllib.request.Request(RELEASES_API, headers={"User-Agent": "OkulZili",
+                                                        "Accept": "application/vnd.github+json"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        data = json.load(resp)
+    return pick_release(data, install_kind())
 
 
 class UpdateChecker:
@@ -210,7 +232,7 @@ def _prepare_linux(info, progress=None):
     current = Path(sys.executable).resolve()
     if not info.get("linux") or not os.access(current.parent, os.W_OK):
         # Program yazılamayan bir yere kurulmuş (ör. /opt): sürüm sayfası açılır.
-        webbrowser.open(info.get("page") or f"https://github.com/{REPO}/releases/latest")
+        webbrowser.open(info.get("page") or f"https://github.com/{REPO}/releases")
         return False
     tmp = Path(tempfile.mkdtemp(prefix="okulzili_guncelleme_"))
     new = current.with_name(current.name + ".yeni")
@@ -229,13 +251,18 @@ def _prepare_linux(info, progress=None):
                     dst.write(chunk)
             sums = next((m for m in files if Path(m.name).name == "SHA256SUMS"
                          and Path(m.name).parent == Path(member.name).parent), None)
-            expected = _expected_sha256(tar.extractfile(sums).read(), "okulzili") if sums is not None else None
+            sums_text = tar.extractfile(sums).read() if sums is not None else None
+            expected = _expected_sha256(sums_text, "okulzili") if sums_text is not None else None
+            # kur.sh ile kurulmuşsa yardımcı betikler (okulzili-yonet, kur.sh kopyası) de yenilenir
+            tools = (_linux_tools(tar, files, Path(member.name).parent, sums_text)
+                     if (current.parent / ".okulzili.surum").exists() else [])
         if new.stat().st_size < 1_000_000:
             raise OSError("İndirilen program dosyası eksik görünüyor")
         if expected is not None and digest.hexdigest() != expected:
             raise OSError("Güncelleme paketindeki program dosyası bozuk (SHA256 tutmuyor). Lütfen tekrar deneyin.")
         new.chmod(0o755)
         new.replace(current)
+        _write_linux_tools(tools, current.parent)
     except BaseException:
         new.unlink(missing_ok=True)
         raise
@@ -247,6 +274,35 @@ def _prepare_linux(info, progress=None):
     # Yeni süreç, bu program kapanıp tek kopya kilidini bırakana kadar bekler (--oz-restart).
     subprocess.Popen([str(current), "--oz-restart"], start_new_session=True, close_fds=True)
     return True
+
+
+def _linux_tools(tar, files, folder, sums_text):
+    """Paketteki okulzili-yonet.sh ve kur.sh: [(hedef ad, izin, içerik)]; SHA256 tutmayan atlanır."""
+    out = []
+    for name, target, mode in (("okulzili-yonet.sh", "okulzili-yonet", 0o755), ("kur.sh", ".okulzili-kur.sh", 0o644)):
+        member = next((m for m in files if Path(m.name).name == name and Path(m.name).parent == folder), None)
+        if member is None:
+            continue
+        data = tar.extractfile(member).read()
+        expected = _expected_sha256(sums_text, name) if sums_text else None
+        if expected is not None and hashlib.sha256(data).hexdigest() != expected:
+            log.warning("Güncelleme paketindeki %s bozuk; eskisi kalıyor", name)
+            continue
+        out.append((target, mode, data))
+    return out
+
+
+def _write_linux_tools(tools, bin_dir):
+    for target, mode, data in tools:   # yardımcı betik yazılamazsa program güncellemesi yine geçerlidir
+        dest = bin_dir / target
+        tmp = dest.with_name(dest.name + ".yeni")
+        try:
+            tmp.write_bytes(data)
+            tmp.chmod(mode)
+            tmp.replace(dest)
+        except OSError:
+            tmp.unlink(missing_ok=True)
+            log.warning("%s yenilenemedi", target, exc_info=True)
 
 
 def clear_updating_mark():

@@ -30,6 +30,33 @@ Seçenekler:
 
 Kurmadan denemek için:  ./okulzili
 
+UÇBİRİMDEN YÖNETİM: okulzili-yonet
+----------------------------------
+Kurulumla birlikte «okulzili-yonet» komutu da kurulur (~/.local/bin). Bundan sonra paketi yeniden
+indirmeniz gerekmez: kurulu sürümü ve GitHub'daki en yeni sürümü karşılaştırır, indirir, doğrular
+(SHA256) ve kurar. Yalnızca «okulzili-yonet» yazarsanız ne yapmak istediğinizi bir menüden sorar.
+(İlk kurulumdan sonra komut bulunamazsa oturumu kapatıp açın ya da ~/.local/bin/okulzili-yonet yazın.)
+
+  okulzili-yonet                    Menü
+  okulzili-yonet durum              Kurulu sürüm, en yeni sürüm, program açık mı, veriler
+  okulzili-yonet denetle            Yeni sürüm var mı?
+  okulzili-yonet guncelle           En yeni sürüme güncelle (ayarlar ve sesler korunur, önce yedeklenir)
+  okulzili-yonet kur [SÜRÜM]        Kur / yeniden kur / eski bir sürüme dön (ör. kur 1.6.0)
+                                    Ayarlar korunsun mu, sıfırlansın mı diye sorar.
+  okulzili-yonet kaldir             Kaldır; ayarlar ve sesler için sorar: kalsın / yedekleyip sil / sil
+  okulzili-yonet surumler           Yayınlanmış Linux sürümleri
+  okulzili-yonet notlar [SÜRÜM]     Sürüm notları
+  okulzili-yonet yedekle [DOSYA]    Ayarlar + sesler → .tar.gz (varsayılan: ev klasörü)
+  okulzili-yonet geri-yukle DOSYA   Yedekten geri yükle (şimdiki veriler önce kenara alınır)
+  okulzili-yonet sifirla            Ayarları ya da her şeyi sıfırla (eskisi silinmez, kenara alınır)
+  okulzili-yonet baslat | durdur | yeniden-baslat
+  okulzili-yonet otomatik ac|kapat  Bilgisayar açılınca başlasın mı?
+  okulzili-yonet gunluk [SATIR]     Programın kayıt dosyasının son satırları
+  okulzili-yonet sistem             Sistem denetimi (ses, tepsi, uyku engeli…)
+  okulzili-yonet temizle            Eski yedekler, indirilmiş paketler, önbellek
+  okulzili-yonet kendini-guncelle   Bu aracı en yeni sürümle değiştir
+  --evet                            Hiçbir şey sorma, önerileni yap (ör. okulzili-yonet guncelle --evet)
+
 Notlar:
   * Pencere kapatılınca program saatin yanındaki simgede (tepside) çalışmaya devam eder. Paneli bu
     simgeyi göstermeyen masaüstlerinde görev çubuğuna küçülür. Programı tamamen kapatmak için simgenin
