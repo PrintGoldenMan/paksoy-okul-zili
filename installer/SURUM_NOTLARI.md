@@ -36,7 +36,13 @@ Oynatma listesi bağlantısı yapıştırılırsa program iki kez uyarır.
 **OkulZili-Linux-x86_64-….tar.gz** dosyasını indirip açın; klasörde uçbirimde `bash kur.sh` yazın (yönetici izni
 gerekmez; eski sürüm varsa ayarlar korunarak güncellenir). Program uygulama menüsüne eklenir: Eğitim → Okul Zili. Ayrıntılar paketteki BENIOKU.txt dosyasında.
 
-### Bu sürümde yeni (1.5.0)
+### Bu sürümde yeni (1.6.0)
+- **Ses Testi** (ana ekranın sağ altında «🔊 Ses testi», ya da Ayarlar'da ses düzeyinin yanında): hoparlörleri
+  yumuşak çan ve marimba tınılarıyla dener: kısa, uzun, yüksek, kısık, yalnız sol, yalnız sağ, soldan sağa, kalın
+  (bas) ve ince (tiz) sesler. Okulun zil sesleri ve sesli anons da buradan denenir. Bilgisayarın ses düzeyi ve sessiz
+  durumu pencerede görünür. Deneme sesi gerçek zilin önüne geçmez; tören sürerken çalmaz.
+
+### 1.5.0
 - **Hazır zil sesi:** Program artık kendi zil sesiyle gelir: Beethoven'ın Für Elise'inin açılış cümlesi (programa
   yalnızca ilk 15 saniyesi gömülüdür). Zil yaklaşık 10 saniye çalar ve müzik cümlesi bittiği yerde yumuşakça susar.
   Sesi hiç seçilmemiş zillere kendiliğinden verilir; kendi seçtiğiniz seslere dokunulmaz.

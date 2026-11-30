@@ -133,13 +133,15 @@ class Player:
         self.stop_preview()
         self._queue.put((self._gen, "sound", sound_id, duration))
 
-    def preview_file(self, path, start=0.0, part_end=None, duration=None) -> None:
-        """Bir dosyanın belirli bölümünü dinletir (kaydetmeden önce bölüm seçerken)."""
+    def preview_file(self, path, start=0.0, part_end=None, duration=None, label="Bölüm dinleniyor") -> bool:
+        """Bir dosyanın belirli bölümünü dinletir (kaydetmeden önce bölüm seçerken, ses testinde).
+        Tören sürüyorsa çalmaz ve False döndürür."""
         if self.ceremony_active:
-            log.info("Tören sürüyor; bölüm dinletilmedi")
-            return
+            log.info("Tören sürüyor; ses dinletilmedi")
+            return False
         self.stop_preview()
-        self._queue.put((self._gen, "file", str(path), (start, part_end, duration)))
+        self._queue.put((self._gen, "file", str(path), (start, part_end, duration, label)))
+        return True
 
     def say(self, text: str, tts_cfg=None, preview=False) -> None:
         """Metni okur. tts_cfg verilirse kayıtlı anons ayarları yerine o kullanılır (deneme için)."""
@@ -204,8 +206,8 @@ class Player:
                                                start=part_start, part_end=part_end):
                             self._warning_beep(b or 3.5, gen)
                 elif kind == "file":
-                    self._set_state(True, "Bölüm dinleniyor")
-                    start, part_end, duration = b
+                    start, part_end, duration, label = b
+                    self._set_state(True, label)
                     self._play_file(a, cfg["master_volume"], gen, duration=duration, start=start, part_end=part_end)
                 elif kind in ("say", "trysay"):
                     self._set_state(True, "Anons")

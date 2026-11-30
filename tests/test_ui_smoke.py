@@ -134,7 +134,9 @@ class UISmokeTests(unittest.TestCase):
         from okul_zili.ui.level_dialog import LevelDialog
         from okul_zili.ui.library_window import LibraryWindow
         from okul_zili.ui.setup_wizard import SetupWizard
-        for make in (lambda: LibraryWindow(self.win, self.app), lambda: LevelDialog(self.win, "basit"),
+        from okul_zili.ui.sound_test import SoundTestDialog
+        for make in (lambda: SoundTestDialog(self.win, self.app),
+                     lambda: LibraryWindow(self.win, self.app), lambda: LevelDialog(self.win, "basit"),
                      lambda: CreditsDialog(self.win), lambda: SetupWizard(self.win, self.app, on_done=lambda: None)):
             d = make()
             d.update()
@@ -294,3 +296,61 @@ class StartHiddenTests(unittest.TestCase):
             self.assertNotEqual(win.state(), "withdrawn")   # gizlenmedi: görev çubuğundan geri açılabilir
         finally:
             win.destroy()
+
+
+@unittest.skipUnless(_display_available(), "ekran yok")
+class SoundTestDialogTests(unittest.TestCase):
+    """Ses Testi penceresi: düğmeler doğru sesi çalmaya gönderir."""
+
+    def test_buttons_send_sounds_to_player(self):
+        import time
+        import tkinter
+        from types import SimpleNamespace
+        from okul_zili import config
+        from okul_zili.ui.sound_test import SoundTestDialog
+
+        class FakePlayer:
+            ceremony_active = False
+            playing = False
+
+            def __init__(self):
+                self.calls = []
+
+            def preview_file(self, path, label=""):
+                self.calls.append(("file", label))
+                return True
+
+            def preview_sound(self, sid, duration):
+                self.calls.append(("sound", sid, duration))
+
+            def say(self, text, preview=False):
+                self.calls.append(("say", preview))
+
+            def stop_preview(self):
+                self.calls.append(("stop",))
+
+        root = tkinter.Tk()
+        player = FakePlayer()
+        app = SimpleNamespace(cfg=config.default_config(), player=player, now_playing="",
+                              volume=SimpleNamespace(state={"device": True, "muted": False, "level": 0.6}))
+        try:
+            d = SoundTestDialog(root, app)
+            d._play_test("sol")
+            for _ in range(100):
+                if player.calls:
+                    break
+                time.sleep(0.05)
+            d._play_bell("ogretmen")
+            d._announce()
+            root.update()
+            self.assertEqual(player.calls[0], ("file", "Ses testi: Sol hoparlör"))
+            self.assertEqual(player.calls[1], ("sound", config.DEFAULT_BELL_SOUND, config.DEFAULT_BELL_SECONDS))
+            self.assertEqual(player.calls[2], ("say", True))
+            self.assertIn("%60", d.levels.cget("text"))
+            player.ceremony_active = True
+            d._play_bell("cikis")
+            self.assertEqual(len(player.calls), 3)          # tören sürerken çalınmaz
+            d._close()
+            self.assertEqual(player.calls[-1], ("stop",))
+        finally:
+            root.destroy()

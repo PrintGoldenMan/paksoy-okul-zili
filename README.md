@@ -101,6 +101,9 @@ Linux: `OkulZili-Linux-x86_64-….tar.gz` ·
   saatinden 1 dakikadan fazla farklıysa sarı uyarı (internet varsa).
 - **Kendini güncelleme:** Yeni sürüm çıkınca üstte «Güncelleme var» düğmesi görünür; «Güncelle» yeni sürümü indirir,
   sessizce kurar ve programı yeniden açar (Windows ve Linux).
+- **Ses Testi:** Ana ekrandaki «🔊 Ses testi» düğmesiyle açılan pencerede hoparlörler yumuşak deneme sesleriyle
+  denenir: kısa, uzun, yüksek, kısık, yalnız sol, yalnız sağ, soldan sağa, kalın (bas) ve ince (tiz). Sesler
+  programın içinde üretilir (çan ve marimba tınısı, bip sesi değil); okulun zil sesleri ve sesli anons da denenebilir.
 - **Tam yedek:** Ayarlar ve bütün sesler tek bir .zip dosyasına; yeni bilgisayarda tek tıkla geri yüklenir.
 - **MEB çalışma takvimi:** Ara tatiller, yarıyıl, bayramlar, 28 Ekim öğleden sonra ve yaz tatili tek tıkla eklenir.
   Takvim bu depodaki [`takvim/meb_takvim.json`](takvim/meb_takvim.json) dosyasından haftada bir indirilir; yeni eğitim
@@ -247,6 +250,7 @@ python -m unittest discover -s tests    # testleri çalıştırır
 | `okul_zili/audio.py` | Zil ve anonsları sırayla çalar (pygame) |
 | `okul_zili/sounds.py` | Zil sesi kimliklerini kütüphanedeki dosyalara çevirir |
 | `okul_zili/system.py` | Uyku engeli, ses düzeyi, internet saati, yeniden başlatma görevi (Windows ve Linux) |
+| `okul_zili/test_sounds.py` | Ses Testi penceresinin deneme sesleri (programın içinde üretilir) |
 | `okul_zili/clock.py` | Programın saati: bilgisayar saati ya da (isteğe bağlı) internet saati |
 | `okul_zili/autostart.py` | Açılışta otomatik başlatma (Windows kayıt defteri / Linux autostart) |
 | `okul_zili/ceremony.py` | Tören düğmeleri (İstiklal Marşı, Saygı Duruşu + İstiklal Marşı) |

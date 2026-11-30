@@ -364,14 +364,17 @@ class MainWindow(ctk.CTk):
         bar.grid_columnconfigure(0, weight=1)
         self.statusbar = ctk.CTkLabel(bar, text="", anchor="w", text_color=theme.MUTED, font=theme.font(12))
         self.statusbar.grid(row=0, column=0, sticky="ew")
+        ctk.CTkButton(bar, text="🔊  Ses testi", width=100, height=24, font=theme.font(12), fg_color="transparent",
+                      hover_color=theme.ROW_ALT, text_color=theme.MUTED,
+                      command=self.open_sound_test).grid(row=0, column=1, sticky="e", padx=(0, 4))
         ctk.CTkButton(bar, text="ⓘ  Hakkında", width=96, height=24, font=theme.font(12), fg_color="transparent",
                       hover_color=theme.ROW_ALT, text_color=theme.MUTED,
-                      command=self.open_credits).grid(row=0, column=1, sticky="e")
+                      command=self.open_credits).grid(row=0, column=2, sticky="e")
         if system.IS_LINUX:
             # Linux'ta pencereyi kapatmak programı küçültür; programı tamamen kapatmanın yolu bu düğmedir.
             ctk.CTkButton(bar, text="⏻  Programı kapat", width=130, height=24, font=theme.font(12),
                           fg_color="transparent", hover_color=theme.ROW_ALT, text_color=theme.MUTED,
-                          command=self._confirm_quit).grid(row=0, column=2, sticky="e", padx=(4, 0))
+                          command=self._confirm_quit).grid(row=0, column=3, sticky="e", padx=(4, 0))
 
     # -- güncelleme ---------------------------------------------------------
 
@@ -732,6 +735,16 @@ class MainWindow(ctk.CTk):
             return
         self._level_dlg = LevelDialog(self, self.app.cfg.get("level"),
                                       on_select=lambda lv: self.app.update_config(level=lv))
+
+    def open_sound_test(self, master=None):
+        """Ses Testi penceresi (tek kopya; ayarlar penceresinden açılırsa onun üstünde)."""
+        from .sound_test import SoundTestDialog
+        win = getattr(self, "_sound_test", None)
+        if win is not None and win.winfo_exists():
+            win.lift()
+            win.focus_force()
+            return
+        self._sound_test = SoundTestDialog(master or self, self.app)
 
     def open_credits(self):
         from .credits import CreditsDialog

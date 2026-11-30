@@ -692,6 +692,8 @@ class SettingsWindow(ctk.CTkToplevel):
                 d = None
             self.app.player.preview_sound(rotation.effective_sound(cfg["bells"]["ogretmen"]), d)
         ctk.CTkButton(b, text="▶ Sesi dene", width=110, command=try_sound).grid(row=0, column=3, padx=8)
+        ctk.CTkButton(b, text="🔊 Ses testi…", width=110, fg_color="transparent", border_width=1,
+                      text_color=theme.TEXT, command=self._open_sound_test).grid(row=1, column=3, padx=8)
 
         self._collectors.append(self._morning_card(f)[0])
 
@@ -1006,6 +1008,11 @@ class SettingsWindow(ctk.CTkToplevel):
             ctk.CTkButton(row, text="Kurulum sihirbazını yeniden aç", width=220, fg_color="transparent",
                           border_width=1, text_color=theme.TEXT, command=self._rerun_wizard).pack(side="left", padx=8)
 
+    def _open_sound_test(self):
+        window = self.app.window
+        if window is not None:
+            window.open_sound_test(master=self)
+
     def _open_credits(self):
         from .credits import CreditsDialog
         CreditsDialog(self)
@@ -1151,6 +1158,8 @@ class SettingsWindow(ctk.CTkToplevel):
         vol_lbl.grid(row=0, column=2, padx=8)
         ctk.CTkButton(b, text="■ Durdur", width=90, fg_color=theme.DANGER, hover_color=theme.DANGER_HOVER,
                       command=self.app.player.stop_preview).grid(row=0, column=3, padx=8)
+        ctk.CTkButton(b, text="🔊 Ses testi…", width=110, fg_color="transparent", border_width=1,
+                      text_color=theme.TEXT, command=self._open_sound_test).grid(row=0, column=4, padx=(0, 8))
 
         pickers = {}
         # Toplanma zilinin kartı her zaman çizilir; zil kapalıyken gizlenir (Ders Saatleri'nde açılınca görünür).
