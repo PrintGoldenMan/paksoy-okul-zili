@@ -36,7 +36,12 @@ Oynatma listesi bağlantısı yapıştırılırsa program iki kez uyarır.
 **OkulZili-Linux-x86_64-….tar.gz** dosyasını indirip açın; klasörde uçbirimde `bash kur.sh` yazın (yönetici izni
 gerekmez; eski sürüm varsa ayarlar korunarak güncellenir). Program uygulama menüsüne eklenir: Eğitim → Okul Zili. Ayrıntılar paketteki BENIOKU.txt dosyasında.
 
-### Bu sürümde yeni (1.6.1 – yalnızca Linux)
+### Bu sürümde yeni (1.6.2 – yalnızca Linux)
+- **İstiklal Marşı** düğmesinin programla gelen kaydı yenilendi (yaklaşık 65 saniye). Ayarlar'dan başka bir kayıt
+  seçmediyseniz yeni kayıt kendiliğinden kullanılır; ek zillerde seçili «İstiklal Marşı» da yenisini çalar.
+  «Saygı Duruşu + İstiklal Marşı» değişmedi.
+
+### 1.6.1 (yalnızca Linux)
 - **`okulzili-yonet`**: Linux'ta uçbirimden yönetim aracı. Kurulu sürümü GitHub'daki en yeni sürümle karşılaştırır;
   kurar, günceller, belirli bir sürüme döner, kaldırır (ayarlar ve sesler kalsın mı / yedeklenip silinsin mi diye
   sorar), yedek alır ve geri yükler, sıfırlar, programı başlatır/durdurur, kayıtları ve sistemi denetler.
