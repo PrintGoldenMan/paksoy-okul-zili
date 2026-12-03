@@ -36,7 +36,12 @@ Oynatma listesi bağlantısı yapıştırılırsa program iki kez uyarır.
 **OkulZili-Linux-x86_64-….tar.gz** dosyasını indirip açın; klasörde uçbirimde `bash kur.sh` yazın (yönetici izni
 gerekmez; eski sürüm varsa ayarlar korunarak güncellenir). Program uygulama menüsüne eklenir: Eğitim → Okul Zili. Ayrıntılar paketteki BENIOKU.txt dosyasında.
 
-### Bu sürümde yeni (1.6.3 – yalnızca Linux)
+### Bu sürümde yeni (1.6.4 – yalnızca Linux)
+- Otomatik güncelleme daha güvenli: elle güncelleme ile aynı anda çalışmaz; internet yokken hata vermez; doğrulanamayan
+  paketi kurmaz; eski bir paket daha yeni `okulzili-yonet`'in yerine geçmez; crontab okunamazsa dokunmaz.
+- Kaldırınca bütün zamanlayıcılar kapanır.
+
+### 1.6.3 (yalnızca Linux)
 - **Tek komutla kurulum:** paketi indirip açmadan, uçbirimde
   `curl -fsSL https://raw.githubusercontent.com/PrintGoldenMan/paksoy-okul-zili/HEAD/installer/linux/okulzili-yonet.sh | bash`
 - **Otomatik güncelleme:** `okulzili-yonet otomatik-guncelleme ac` (kurulumda da sorulur). Açılıştan 15 dakika
