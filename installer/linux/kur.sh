@@ -531,16 +531,19 @@ kaldir() {
     mevcut_kurulum
     evet_mi "  Okul Zili kaldırılsın mı?" E || { bilgi "Vazgeçildi."; exit 0; }
     durdur
-    if var systemctl; then
-        systemctl --user disable --now "$BEKCI.timer" "$OTO_BIRIM.timer" >/dev/null 2>&1 || true
+    if var systemctl; then   # ayrı ayrı: biri yoksa systemctl diğerini de bırakır
+        systemctl --user disable --now "$BEKCI.timer" >/dev/null 2>&1 || true
+        systemctl --user disable --now "$OTO_BIRIM.timer" >/dev/null 2>&1 || true
     fi
-    # okulzili-yonet'in otomatik güncellemesi (systemd yoksa crontab satırları)
-    if var crontab && crontab -l 2>/dev/null | grep -qF "# $OTO_BIRIM"; then
-        local cron; cron="$(crontab -l 2>/dev/null | grep -vF "# $OTO_BIRIM")"   # önce tamamı okunur
+    # okulzili-yonet'in otomatik güncellemesi (systemd yoksa crontab satırları); önce tablonun tamamı okunur
+    local cron
+    if var crontab && cron="$(crontab -l 2>/dev/null)" && printf '%s\n' "$cron" | grep -qF "# $OTO_BIRIM"; then
+        cron="$(printf '%s\n' "$cron" | grep -vF "# $OTO_BIRIM")"
         { [ -n "$cron" ] && printf '%s\n' "$cron"; true; } | crontab - || true
     fi
     rm -f "$PROGRAM" "$SURUM_DOSYASI" "$MASAUSTU" "$SIMGELER/okulzili.png" "$OTOMATIK" "$SYSTEMD/$BEKCI.service" "$SYSTEMD/$BEKCI.timer" \
-          "$SYSTEMD/$OTO_BIRIM.service" "$SYSTEMD/$OTO_BIRIM.timer" "$BIN/okulzili-yonet" "$BIN/.okulzili-kur.sh"
+          "$SYSTEMD/$OTO_BIRIM.service" "$SYSTEMD/$OTO_BIRIM.timer" "$BIN/okulzili-yonet" "$BIN/.okulzili-kur.sh" \
+          "$SYSTEMD/timers.target.wants/$BEKCI.timer" "$SYSTEMD/timers.target.wants/$OTO_BIRIM.timer"
     var systemctl && systemctl --user daemon-reload >/dev/null 2>&1
     var update-desktop-database && update-desktop-database "$UYGULAMALAR" >/dev/null 2>&1
     iyi "Program kaldırıldı."
