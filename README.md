@@ -164,6 +164,26 @@ Kurulum gerektirmeyen **`OkulZili-Tasinabilir-….exe`** de aynı sayfadadır.
 
 ## Kurulum (Linux: Lubuntu, Ubuntu, Mint, Debian…)
 
+### Tek komutla (paketi indirip açmadan)
+
+Bir uçbirim (terminal) açıp şunu yapıştırın (yönetici izni gerekmez):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/PrintGoldenMan/paksoy-okul-zili/HEAD/installer/linux/okulzili-yonet.sh | bash
+```
+
+`curl` yoksa: `wget -qO- https://raw.githubusercontent.com/PrintGoldenMan/paksoy-okul-zili/HEAD/installer/linux/okulzili-yonet.sh | bash`
+
+Betik en yeni Linux sürümünü bulur, indirir, SHA256 ile doğrular ve kurar (kuruluysa günceller; ayarlar ve sesler
+korunur). Ardından **«Yeni sürümler kendiliğinden kurulsun mu?»** diye sorar: evet derseniz bilgisayar açıldıktan
+15 dakika sonra ve 6 saatte bir yeni sürüme bakılır, varsa kendiliğinden kurulur. Zil ya da tören (İstiklal Marşı)
+çalarken beklenir; program yeni sürümle birkaç saniye içinde yeniden açılır. Kayıtlar:
+`~/.local/share/OkulZili/otomatik-guncelleme.log`. Sonradan açıp kapatmak için:
+`okulzili-yonet otomatik-guncelleme ac | kapat`. Aynı betik her sürümün sayfasında `okulzili-yonet.sh` olarak da
+vardır: indirip `bash okulzili-yonet.sh` yazmak da olur.
+
+### Paketle
+
 [**Sürümler (Releases)**](../../releases) sayfasından en yeni **`OkulZili-Linux-x86_64-….tar.gz`** dosyasını
 indirip açın. Açılan klasörde bir uçbirim (terminal) açıp şunu yazın (yönetici izni gerekmez):
 
@@ -187,7 +207,9 @@ kurulu sürümü GitHub'daki en yeni sürümle karşılaştırır, paketi indiri
 `okulzili-yonet` yazılırsa ne yapmak istediğinizi bir menüden sorar.
 
 ```sh
-okulzili-yonet                 # menü
+okulzili-yonet                 # menü (program kurulu değilse kurulum)
+okulzili-yonet kurulum         # kur ya da güncelle, sonra otomatik güncellemeyi aç (sorarak)
+okulzili-yonet otomatik-guncelleme ac|kapat   # yeni sürümler kendiliğinden kurulsun mu?
 okulzili-yonet durum           # kurulu sürüm, en yeni sürüm, program açık mı, veri klasörü
 okulzili-yonet guncelle        # en yeni sürüme güncelle (ayarlar korunur, önce yedeklenir; açık program yeniden açılır)
 okulzili-yonet kur 1.6.0       # belirli bir sürümü kur / eski sürüme dön (ayarlar korunsun mu diye sorar)
@@ -215,7 +237,7 @@ Linux'ta farklı olanlar:
 | Bilgisayar açılınca | Pencere açılmadan, simge olarak başlar (Ayarlar → Genel) |
 | İnternetsiz sesli anons | `espeak-ng` (Türkçe sesi var): `sudo apt install espeak-ng` |
 | «Ses ayarlarını aç» düğmesi | `pavucontrol-qt` / `pavucontrol` |
-| Güncelleme | «Güncelleme var» düğmesi yeni paketi indirip programı yeniler ve yeniden açar; uçbirimde `okulzili-yonet guncelle` |
+| Güncelleme | «Güncelleme var» düğmesi yeni paketi indirip programı yeniler ve yeniden açar; uçbirimde `okulzili-yonet guncelle`; kendiliğinden: `okulzili-yonet otomatik-guncelleme ac` (systemd zamanlayıcısı `okulzili-guncelleme.timer`, yoksa cron) |
 | Veriler | `~/.local/share/OkulZili` |
 
 Kaynak koddan çalıştırmak için: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt &&

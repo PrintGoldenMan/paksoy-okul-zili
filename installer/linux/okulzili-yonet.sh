@@ -2,7 +2,11 @@
 # Okul Zili – Linux yönetim aracı (uçbirim). Kurulu sürümü ve GitHub'daki en yeni sürümü gösterir; kurar,
 # günceller, kaldırır, yedekler, sıfırlar, programı başlatır/durdurur. Yönetici (sudo) izni gerekmez.
 #
-#   okulzili-yonet                    Menü (ne yapmak istediğinizi sorar)
+# Paketi indirip açmadan, tek komutla kurmak ve otomatik güncellemeyi açmak için:
+#   curl -fsSL https://raw.githubusercontent.com/PrintGoldenMan/paksoy-okul-zili/HEAD/installer/linux/okulzili-yonet.sh | bash
+#
+#   okulzili-yonet                    Menü (program kurulu değilse kurulum)
+#   okulzili-yonet kurulum            Kur ya da güncelle, sonra otomatik güncellemeyi aç (sorarak)
 #   okulzili-yonet durum              Kurulu sürüm, en yeni sürüm, program açık mı, veriler
 #   okulzili-yonet denetle            Yeni sürüm var mı?
 #   okulzili-yonet guncelle           En yeni sürüme güncelle (ayarlar ve sesler korunur)
@@ -15,19 +19,26 @@
 #   okulzili-yonet sifirla            Ayarları ya da her şeyi sıfırla (eskisi yedeklenir)
 #   okulzili-yonet baslat | durdur | yeniden-baslat
 #   okulzili-yonet otomatik ac|kapat  Bilgisayar açılınca başlasın mı?
+#   okulzili-yonet otomatik-guncelleme ac|kapat
+#                                     Yeni sürümler kendiliğinden kurulsun mu? (açılıştan 15 dk sonra ve
+#                                     6 saatte bir bakılır; zil ya da tören çalarken program yeniden açılmaz)
 #   okulzili-yonet gunluk [SATIR]     Programın kayıt dosyası (son satırlar)
 #   okulzili-yonet sistem             Sistem denetimi (ses, tepsi, uyku engeli…)
 #   okulzili-yonet temizle            Eski yedekleri, indirilmiş paketleri ve önbellekleri temizle
 #   okulzili-yonet kendini-guncelle   Bu aracı en yeni sürümle değiştir
 #   Seçenekler: --evet (hiçbir şey sorma, önerileni yap)   --yardim
 #
-# Ortam: OKULZILI_DEPO (varsayılan PrintGoldenMan/paksoy-okul-zili), OKULZILI_API (GitHub API adresi).
+# Ortam: OKULZILI_DEPO (varsayılan PrintGoldenMan/paksoy-okul-zili), OKULZILI_API (GitHub API adresi),
+#        OKULZILI_HAM (bu betiğin en yeni kopyasının indirileceği adres).
 
 if [ -z "${BASH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
 set -u
 
+# Bu aracın sürümü: kurulu kopya daha eskiyse (ör. eski bir paketten geldiyse) yenisiyle değiştirilir.
+YONET_SURUMU=2
 DEPO="${OKULZILI_DEPO:-PrintGoldenMan/paksoy-okul-zili}"
 API="${OKULZILI_API:-https://api.github.com}"
+HAM="${OKULZILI_HAM:-https://raw.githubusercontent.com/$DEPO/HEAD/installer/linux/okulzili-yonet.sh}"
 VERI_KOK="${XDG_DATA_HOME:-$HOME/.local/share}"
 AYAR_KOK="${XDG_CONFIG_HOME:-$HOME/.config}"
 ONBELLEK="${XDG_CACHE_HOME:-$HOME/.cache}/okulzili"
@@ -37,21 +48,31 @@ SURUM_DOSYASI="$BIN/.okulzili.surum"
 KUR_KOPYASI="$BIN/.okulzili-kur.sh"        # kur.sh'nin kurulu kopyası (internetsiz kaldırma için)
 OTOMATIK="$AYAR_KOK/autostart/okulzili.desktop"
 BEKCI="okulzili-bekci"
+SYSTEMD="$AYAR_KOK/systemd/user"
+OTO_BIRIM="okulzili-guncelleme"            # otomatik güncelleme zamanlayıcısı (systemd kullanıcı birimi)
+OTO_ISARET="# okulzili-guncelleme"         # systemd yoksa crontab satırlarının işareti
+YONET="$BIN/okulzili-yonet"
 ESKI_VERI="$HOME/.okul_zili"
 if [ -d "$ESKI_VERI" ]; then VERI="$ESKI_VERI"; else VERI="$VERI_KOK/OkulZili"; fi
 AYARLAR="$VERI/ayarlar.json"
 MIMARI="x86_64"
 
-EVET=0; ARGS=()
+EVET=0; OTO=0; YARDIM=0; ARGS=()
 for arg in "$@"; do
     case "$arg" in
         --evet|-y) EVET=1 ;;
-        --yardim|-h|--help) sed -n '2,24p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        --otomatik) OTO=1; EVET=1 ;;   # zamanlayıcının çalıştırdığı sessiz güncelleme (guncelle --otomatik)
+        --yardim|-h|--help) YARDIM=1 ;;
         *) ARGS+=("$arg") ;;
     esac
 done
 set -- "${ARGS[@]+"${ARGS[@]}"}"
-[ -t 0 ] || EVET=1
+# Sorular 3 numaralı girdiden okunur: uçbirimde çalışınca klavye; «curl … | bash» ile çalışınca standart
+# girdi betiğin kendisi olduğundan /dev/tty; uçbirim yoksa (zamanlayıcı, boru) hiçbir şey sorulmaz.
+ETKILESIMLI=0
+if [ "$OTO" = 0 ] && [ -t 0 ]; then exec 3<&0; ETKILESIMLI=1
+elif [ "$OTO" = 0 ] && [ -r /dev/tty ] && (: < /dev/tty) 2>/dev/null; then exec 3</dev/tty; ETKILESIMLI=1
+else EVET=1; fi
 
 if [ -t 1 ]; then
     K=$'\e[1;31m'; S=$'\e[1;33m'; Y=$'\e[1;32m'; M=$'\e[1;34m'; D=$'\e[2m'; N=$'\e[0m'
@@ -74,7 +95,7 @@ evet_mi() {   # evet_mi "Soru" E|H → önerilen yanıt büyük harf; --evet ile
     local cevap
     if [ "$EVET" = 1 ]; then [ "${2:-E}" = E ]; return; fi
     if [ "${2:-E}" = E ]; then printf '%s [E/h] ' "$1"; else printf '%s [e/H] ' "$1"; fi
-    read -r cevap || cevap=""
+    read -r cevap <&3 || cevap=""
     case "${cevap,,}" in
         "") [ "${2:-E}" = E ] ;;
         e|evet|y|yes) return 0 ;;
@@ -88,7 +109,7 @@ sec() {   # sec "Soru" "seçenek1" "seçenek2"… → seçilen numara (1…); --
     printf '%s\n' "$soru" >&2
     for i in $(seq 1 $#); do printf '  %d) %s\n' "$i" "${!i}" >&2; done
     printf '  Seçiminiz [1]: ' >&2
-    read -r cevap || cevap=1
+    read -r cevap <&3 || cevap=1
     [[ "$cevap" =~ ^[0-9]+$ ]] && [ "$cevap" -ge 1 ] && [ "$cevap" -le $# ] || cevap=1
     echo "$cevap"
 }
@@ -191,7 +212,28 @@ kur_sh() {   # kur_sh BETİK [SEÇENEK…]: kur.sh'yi çalıştırır; --evet ve
     local ek=()
     [ "$EVET" = 1 ] && ek+=(--evet)
     [ "${EUID:-$(id -u)}" = 0 ] && ek+=(--yonetici-olarak)
-    bash "$betik" "${ek[@]+"${ek[@]}"}" "$@"
+    # 3 (uçbirim) ve 9 (güncelleme kilidi) kur.sh'ye ve onun yeniden açtığı programa geçmesin: program
+    # kilidi tutarsa sonraki otomatik güncellemeler hep «başka bir güncelleme sürüyor» sanır.
+    if [ "$ETKILESIMLI" = 1 ] && [ "$EVET" = 0 ]; then bash "$betik" "${ek[@]+"${ek[@]}"}" "$@" <&3 3<&- 9>&-
+    else bash "$betik" "${ek[@]+"${ek[@]}"}" "$@" < /dev/null 3<&- 9>&-; fi
+}
+
+# -- bu aracın kendisi ---------------------------------------------------------------------------------
+damga() { grep -m1 -o '^YONET_SURUMU=[0-9]*' "$1" 2>/dev/null | cut -d= -f2; }
+
+araci_kur() {   # ~/.local/bin/okulzili-yonet bu kopyadan eskiyse (ya da yoksa) bu sürümle değiştirilir
+    local kurulu; kurulu="$(damga "$YONET")"
+    [ -n "$kurulu" ] && [ "$kurulu" -ge "$YONET_SURUMU" ] && return 0
+    mkdir -p "$BIN"
+    local kaynak="${BASH_SOURCE[0]:-}" gecici
+    gecici="$(mktemp "${TMPDIR:-/tmp}/okulzili-yonet.XXXXXX")"
+    if [ -n "$kaynak" ] && [ -f "$kaynak" ] && [ "$(damga "$kaynak")" = "$YONET_SURUMU" ]; then
+        cp "$kaynak" "$gecici"
+    elif ! indir "$HAM" "$gecici" 2>/dev/null || [ "$(damga "$gecici")" != "$YONET_SURUMU" ] \
+            || ! bash -n "$gecici" 2>/dev/null; then   # «curl … | bash»: betiğin dosyası yok, yeniden indirilir
+        rm -f "$gecici"; uyari "okulzili-yonet aracının yeni sürümü kurulamadı."; return 1
+    fi
+    install -m 755 "$gecici" "$YONET" && rm -f "$gecici" && iyi "okulzili-yonet kuruldu: $YONET"
 }
 
 # -- komutlar ------------------------------------------------------------------------------------------
@@ -207,6 +249,8 @@ durum() {
         uyari "Otomatik başlatma kapalı (okulzili-yonet otomatik ac)"; fi
     if var systemctl && systemctl --user is-enabled --quiet "$BEKCI.timer" 2>/dev/null; then
         iyi "Kapanırsa 5 dakika içinde yeniden açılır (bekçi)"; fi
+    if [ -n "$(oto_durumu)" ]; then iyi "Otomatik güncelleme açık (son denetim: $(oto_son_kayit))"
+    elif [ -n "$kurulu" ]; then uyari "Otomatik güncelleme kapalı (okulzili-yonet otomatik-guncelleme ac)"; fi
     if [ -f "$AYARLAR" ]; then
         local okul n=0
         okul="$(ayar_degeri school_name)"
@@ -269,7 +313,10 @@ kur() {   # kur [SÜRÜM]
     paketi_indir "$surum"
     kur_sh "$PAKET/kur.sh" "${veri_secimi[@]+"${veri_secimi[@]}"}"
     # Bu araç ve kur.sh'nin kopyası da yenilenir (kur.sh yeni sürümde kendisi de kurar).
-    [ -f "$PAKET/okulzili-yonet.sh" ] && install -m 755 "$PAKET/okulzili-yonet.sh" "$BIN/okulzili-yonet" 2>/dev/null
+    if [ -f "$PAKET/okulzili-yonet.sh" ] && [ "$(damga "$PAKET/okulzili-yonet.sh")" -ge "$YONET_SURUMU" ] 2>/dev/null; then
+        install -m 755 "$PAKET/okulzili-yonet.sh" "$YONET" 2>/dev/null
+    fi
+    [ -x "$PROGRAM" ] && araci_kur >/dev/null
     temizle_paket
 }
 
@@ -295,6 +342,7 @@ kaldir() {
         surumleri_yukle
         paketi_indir "$(en_yeni | cut -f1)"; betik="$PAKET/kur.sh"
     fi
+    oto_kapat >/dev/null
     local ek=(--kaldir --evet "${sil[@]+"${sil[@]}"}")
     [ "${EUID:-$(id -u)}" = 0 ] && ek+=(--yonetici-olarak)
     bash "$betik" "${ek[@]}"   # okulzili-yonet de kaldırılır
@@ -351,7 +399,7 @@ baslat() {
     [ -x "$PROGRAM" ] || olumcul "Program kurulu değil (okulzili-yonet kur)."
     if [ -n "$(calisan_pidler)" ]; then bilgi "Program zaten açık."; return 0; fi
     rm -f "$VERI/kullanici_kapatti"
-    nohup "$PROGRAM" "${1:-}" >/dev/null 2>&1 &
+    nohup "$PROGRAM" "${1:-}" >/dev/null 2>&1 3<&- 9>&- &
     disown 2>/dev/null || true
     iyi "Program açılıyor."
 }
@@ -438,6 +486,14 @@ temizle() {
 }
 
 kendini_guncelle() {
+    local gecici; gecici="$(mktemp "${TMPDIR:-/tmp}/okulzili-yonet.XXXXXX")"
+    if indir "$HAM" "$gecici" 2>/dev/null && [ -n "$(damga "$gecici")" ] && bash -n "$gecici" 2>/dev/null; then
+        mkdir -p "$BIN"
+        install -m 755 "$gecici" "$YONET" && rm -f "$gecici" \
+            && iyi "okulzili-yonet güncellendi: $YONET (araç sürümü $(damga "$YONET"))"
+        return 0
+    fi
+    rm -f "$gecici"
     surumleri_yukle
     paketi_indir "$(en_yeni | cut -f1)"
     [ -f "$PAKET/okulzili-yonet.sh" ] || olumcul "Pakette okulzili-yonet.sh yok."
@@ -446,37 +502,279 @@ kendini_guncelle() {
     temizle_paket
 }
 
+# -- otomatik güncelleme ---------------------------------------------------------------------------------
+oto_durumu() {   # → «systemd», «cron» ya da boş
+    if [ -f "$SYSTEMD/$OTO_BIRIM.timer" ] && var systemctl \
+            && systemctl --user is-enabled --quiet "$OTO_BIRIM.timer" 2>/dev/null; then echo systemd
+    elif var crontab && crontab -l 2>/dev/null | grep -qF "$OTO_ISARET"; then echo cron; fi
+}
+OTO_GUNLUK_ADI="otomatik-guncelleme.log"
+oto_son_kayit() {
+    local f="$VERI/$OTO_GUNLUK_ADI" son
+    son="$(grep -o '^\[[^]]*\]' "$f" 2>/dev/null | tail -n1 | tr -d '[]')"
+    echo "${son:-henüz yok}"
+}
+
+systemd_tirnak() {   # systemd birim dosyası için tırnaklı değer (okul_zili/system.py systemd_quote ile aynı)
+    local v="$1"
+    v="${v//\\/\\\\}"; v="${v//\"/\\\"}"; v="${v//%/%%}"; v="${v//\$/\$\$}"
+    printf '"%s"' "$v"
+}
+
+cron_yaz() {   # cron_yaz [SATIR…]: crontab'daki bu aracın satırları verilenlerle değiştirilir; diğerlerine dokunulmaz
+    local eski   # önce tamamı okunur (aynı anda okuyup yazmak tabloyu boşaltabilir)
+    eski="$(crontab -l 2>/dev/null | grep -vF "$OTO_ISARET")"
+    { [ -n "$eski" ] && printf '%s\n' "$eski"; [ $# -gt 0 ] && printf '%s\n' "$@"; true; } | crontab -
+}
+
+oto_birimleri_sil() { rm -f "${SYSTEMD:?}/${OTO_BIRIM:?}.service" "${SYSTEMD:?}/${OTO_BIRIM:?}.timer"; }
+
+oto_ac() {
+    [ -x "$PROGRAM" ] || olumcul "Program kurulu değil (okulzili-yonet kurulum)."
+    araci_kur >/dev/null || [ -x "$YONET" ] || olumcul "okulzili-yonet kurulamadı."
+    oto_kapat >/dev/null
+    local ortam=() d
+    for d in OKULZILI_DEPO OKULZILI_API OKULZILI_HAM; do
+        [ -n "${!d:-}" ] && ortam+=("Environment=$(systemd_tirnak "$d=${!d}")")
+    done
+    if var systemctl && systemctl --user show-environment >/dev/null 2>&1; then
+        mkdir -p "$SYSTEMD"
+        printf '%s\n' "[Unit]" "Description=Okul Zili otomatik güncelleme" "" \
+            "[Service]" "Type=oneshot" \
+            "# Güncellemeden sonra yeniden açılan program hizmetle birlikte kapanmasın" "KillMode=process" \
+            "TimeoutStartSec=50min" "Nice=10" "${ortam[@]+"${ortam[@]}"}" \
+            "ExecStart=$(systemd_tirnak "$YONET") guncelle --otomatik" > "$SYSTEMD/$OTO_BIRIM.service"
+        printf '%s\n' "[Unit]" "Description=Okul Zili otomatik güncelleme: açılıştan 15 dakika sonra ve 6 saatte bir" "" \
+            "[Timer]" "OnBootSec=15min" "OnUnitActiveSec=6h" "RandomizedDelaySec=10min" "" \
+            "[Install]" "WantedBy=timers.target" > "$SYSTEMD/$OTO_BIRIM.timer"
+        systemctl --user daemon-reload 2>/dev/null || true
+        if systemctl --user enable "$OTO_BIRIM.timer" >/dev/null 2>&1 \
+                && systemctl --user start "$OTO_BIRIM.timer" >/dev/null 2>&1; then
+            iyi "Otomatik güncelleme açık: açılıştan 15 dakika sonra ve 6 saatte bir yeni sürüme bakılır."
+        else
+            oto_birimleri_sil
+            olumcul "Zamanlayıcı kurulamadı (systemctl --user)."
+        fi
+    elif var crontab; then
+        local komut on=""
+        for d in OKULZILI_DEPO OKULZILI_API OKULZILI_HAM; do [ -n "${!d:-}" ] && on="$on $d='${!d}'"; done
+        komut="${on# }${on:+ }'$YONET' guncelle --otomatik >/dev/null 2>&1"
+        cron_yaz "@reboot sleep 900; $komut $OTO_ISARET" "$(( RANDOM % 60 )) */6 * * * $komut $OTO_ISARET" \
+            || olumcul "crontab'a yazılamadı."
+        iyi "Otomatik güncelleme açık (cron): açılıştan 15 dakika sonra ve 6 saatte bir yeni sürüme bakılır."
+    else
+        olumcul "Bu bilgisayarda zamanlayıcı yok (systemd kullanıcı oturumu ya da cron gerekli)."
+    fi
+    bilgi "Zil ya da tören çalarken güncelleme beklenir; ayarlar ve sesler korunur."
+    bilgi "Kayıtlar: $VERI/$OTO_GUNLUK_ADI"
+}
+
+oto_kapat() {
+    local vardi=""
+    if [ -f "$SYSTEMD/$OTO_BIRIM.timer" ] || [ -f "$SYSTEMD/$OTO_BIRIM.service" ]; then
+        vardi=1
+        var systemctl && systemctl --user disable --now "$OTO_BIRIM.timer" >/dev/null 2>&1
+        oto_birimleri_sil
+        var systemctl && systemctl --user daemon-reload >/dev/null 2>&1
+    fi
+    if var crontab && crontab -l 2>/dev/null | grep -qF "$OTO_ISARET"; then
+        vardi=1
+        cron_yaz
+    fi
+    if [ -n "$vardi" ]; then iyi "Otomatik güncelleme kapatıldı."; else bilgi "Otomatik güncelleme zaten kapalı."; fi
+}
+
+oto_guncelleme() {
+    case "${1:-}" in
+        ac) oto_ac ;;
+        kapat) oto_kapat ;;
+        *) case "$(oto_durumu)" in
+               systemd) iyi "Otomatik güncelleme açık (systemd zamanlayıcısı $OTO_BIRIM.timer)" ;;
+               cron) iyi "Otomatik güncelleme açık (cron)" ;;
+               *) bilgi "Otomatik güncelleme kapalı" ;;
+           esac
+           if [ -f "$VERI/$OTO_GUNLUK_ADI" ]; then
+               bilgi "Son kayıtlar ($VERI/$OTO_GUNLUK_ADI):"; tail -n 6 "$VERI/$OTO_GUNLUK_ADI" | sed 's/^/      /'
+           fi
+           bilgi "Değiştirmek için: okulzili-yonet otomatik-guncelleme ac | kapat" ;;
+    esac
+}
+
+sessiz_mi() {   # program şu an zil / tören / anons çalmıyorsa 0 (programın kayıt dosyasına bakılır)
+    [ -f "$VERI/kayit.log" ] || return 0
+    tail -n 600 "$VERI/kayit.log" | python3 -c '
+import datetime as dt, re, sys
+now = dt.datetime.now()
+son_ses = toren_bas = toren_son = None
+for line in sys.stdin.buffer.read().decode("utf-8", "replace").splitlines():
+    try:
+        t = dt.datetime.strptime(line[:19], "%d.%m.%Y %H:%M:%S")
+    except ValueError:
+        continue
+    msg = line[19:]
+    if "Tören başla" in msg:
+        toren_bas = t
+    if re.search(r"Tören (bitti|durduruldu|çalınamadı)", msg):
+        toren_son = t
+    if re.search(r"[Zz]il çalıyor|Tören başla|Tören bitti|[Aa]nons", msg):
+        son_ses = t
+# Tören (İstiklal Marşı, saygı duruşu) sürüyor mu?
+if toren_bas and (toren_son is None or toren_son < toren_bas) and now - toren_bas < dt.timedelta(minutes=20):
+    sys.exit(1)
+# Son 3 dakikada ses çaldıysa beklenir: zil hâlâ çalıyor olabilir; program 45 sn içinde yeniden açılırsa
+# aynı zili ikinci kez çalabilir.
+if son_ses and dt.timedelta(0) <= now - son_ses < dt.timedelta(minutes=3):
+    sys.exit(1)
+'
+}
+
+oturum_ortami() {   # zamanlayıcıdan çalışınca: açık programın ekran/ses oturumu bilgileri alınır (yeniden açılsın)
+    local pid kv
+    pid="$(calisan_pidler | head -n1)"
+    [ -n "$pid" ] && [ -r "/proc/$pid/environ" ] || return 0
+    while IFS= read -r -d '' kv; do
+        case "$kv" in
+            DISPLAY=*|WAYLAND_DISPLAY=*|XAUTHORITY=*|XDG_RUNTIME_DIR=*|DBUS_SESSION_BUS_ADDRESS=*|\
+            XDG_CURRENT_DESKTOP=*|XDG_SESSION_TYPE=*|DESKTOP_SESSION=*|PULSE_SERVER=*|LANG=*|LC_ALL=*)
+                export "${kv?}" ;;
+        esac
+    done < "/proc/$pid/environ"
+}
+
+otomatik_guncelle() {   # guncelle --otomatik: zamanlayıcı çalıştırır; hiçbir şey sormaz, kayıt dosyasına yazar
+    mkdir -p "$VERI" "$ONBELLEK"
+    local gunluk="$VERI/$OTO_GUNLUK_ADI"
+    if [ -f "$gunluk" ] && [ "$(wc -c < "$gunluk")" -gt 200000 ]; then
+        tail -n 300 "$gunluk" > "$gunluk.tmp" && mv -f "$gunluk.tmp" "$gunluk"
+    fi
+    exec >> "$gunluk" 2>&1
+    printf '\n[%s] Otomatik güncelleme denetimi\n' "$(date '+%d.%m.%Y %H:%M:%S')"
+    if var flock; then
+        exec 9> "$ONBELLEK/guncelleme.kilit"
+        flock -n 9 || { bilgi "Başka bir güncelleme sürüyor; atlandı."; return 0; }
+    fi
+    [ -x "$PROGRAM" ] || { bilgi "Program kurulu değil; atlandı."; return 0; }
+    surumleri_yukle
+    local kurulu son surum
+    kurulu="$(kurulu_surum)"
+    son="$(en_yeni)"; [ -n "$son" ] || { uyari "Yayınlanmış Linux sürümü bulunamadı."; return 0; }
+    surum="${son%%$'\t'*}"
+    if [ "$kurulu" != "1.5.0-öncesi" ] && ! surum_buyuk "$surum" "$kurulu"; then
+        iyi "Güncel ($kurulu)"; return 0
+    fi
+    iyi "Yeni sürüm: $kurulu → $surum"
+    paketi_indir "$surum"   # program indirme bitene kadar açık kalır
+    if [ -n "$(calisan_pidler)" ]; then
+        oturum_ortami
+        local i
+        for i in $(seq 1 90); do   # en çok 30 dakika: zil / tören bitince
+            sessiz_mi && break
+            [ "$i" = 1 ] && bilgi "Zil ya da tören çalıyor; bitmesi bekleniyor…"
+            if [ "$i" = 90 ]; then
+                uyari "30 dakikadır ses çalıyor; güncelleme bir sonraki denemeye bırakıldı."; temizle_paket; return 0
+            fi
+            sleep "${OKULZILI_BEKLEME:-20}"
+        done
+    fi
+    kur_sh "$PAKET/kur.sh" --koru
+    local sonuc=$?
+    if [ -f "$PAKET/okulzili-yonet.sh" ] && [ "$(damga "$PAKET/okulzili-yonet.sh")" -ge "$YONET_SURUMU" ] 2>/dev/null; then
+        install -m 755 "$PAKET/okulzili-yonet.sh" "$YONET" 2>/dev/null
+    fi
+    araci_kur >/dev/null
+    temizle_paket
+    if [ "$sonuc" = 0 ] && [ "$(kurulu_surum)" = "$surum" ]; then iyi "Güncellendi: $kurulu → $surum"
+    else hata "Güncelleme tamamlanamadı (kur.sh çıkış kodu $sonuc)."; return 1; fi
+}
+
+kurulum() {   # tek komutla kurulum: kur / güncelle, sonra otomatik güncelleme
+    printf '%sOkul Zili – internetten kurulum%s\n' "$M" "$N"
+    surumleri_yukle
+    local kurulu son
+    kurulu="$(kurulu_surum)"
+    son="$(en_yeni | cut -f1)"; [ -n "$son" ] || olumcul "Yayınlanmış Linux sürümü bulunamadı."
+    if [ -z "$kurulu" ]; then
+        bilgi "Kurulacak sürüm: $son (yönetici izni gerekmez; program ~/.local/bin içine kurulur)"
+        evet_mi "  Okul Zili kurulsun mu?" E || { bilgi "Vazgeçildi."; return 0; }
+        kur "$son"
+    elif [ "$kurulu" = "1.5.0-öncesi" ] || surum_buyuk "$son" "$kurulu"; then
+        bilgi "Kurulu sürüm: $kurulu · en yeni: $son"
+        if evet_mi "  $son sürümüne güncellensin mi? (ayarlar ve sesler korunur)" E; then kur "$son"; fi
+    else
+        iyi "En yeni sürüm zaten kurulu ($kurulu)."
+    fi
+    [ -x "$PROGRAM" ] || olumcul "Program kurulamadı."
+    araci_kur >/dev/null
+    baslik "Otomatik güncelleme"
+    if [ -n "$(oto_durumu)" ]; then
+        iyi "Otomatik güncelleme zaten açık."
+    elif evet_mi "  Yeni sürümler kendiliğinden kurulsun mu? (önerilen; zil çalarken beklenir)" E; then
+        oto_ac
+    else
+        bilgi "Sonra açmak için: okulzili-yonet otomatik-guncelleme ac"
+    fi
+    durum
+    local yonet="okulzili-yonet"
+    case ":$PATH:" in *":$BIN:"*) ;; *) yonet="$YONET";; esac
+    printf '\n'
+    bilgi "Yönetim (güncelleme, yedek, kaldırma): $yonet"
+}
+
+yardim() {
+    local kaynak="${BASH_SOURCE[0]:-}"
+    [ -n "$kaynak" ] && [ -f "$kaynak" ] || kaynak="$YONET"
+    if [ -f "$kaynak" ]; then sed -n '2,/^$/p' "$kaynak" | sed 's/^# \{0,1\}//'
+    else   # «curl … | bash -s -- --yardim»: betiğin dosyası (ve baştaki açıklamalar) yok
+        printf '%s\n' "Kullanım: okulzili-yonet [KOMUT] [--evet]" \
+            "  kurulum | durum | denetle | guncelle | kur [SÜRÜM] | kaldir | surumler | notlar [SÜRÜM]" \
+            "  yedekle [DOSYA] | geri-yukle DOSYA | sifirla | baslat | durdur | yeniden-baslat" \
+            "  otomatik ac|kapat | otomatik-guncelleme ac|kapat | gunluk | sistem | temizle | kendini-guncelle" \
+            "Kurulumdan sonra ayrıntılı yardım: okulzili-yonet --yardim"
+    fi
+}
+
 menu() {
     while true; do
         durum
         local secim
         secim="$(sec $'\nNe yapmak istiyorsunuz?' "Yeni sürüm var mı? (denetle)" "Güncelle" "Kur / yeniden kur / sürüm seç" \
             "Programı başlat" "Programı durdur" "Yedek al" "Yedekten geri yükle" "Ayarları ya da her şeyi sıfırla" \
-            "Otomatik başlatmayı aç/kapat" "Kayıtları göster" "Sistem denetimi" "Temizlik" "Kaldır" "Çık")"
+            "Otomatik başlatmayı aç/kapat" "Kayıtları göster" "Sistem denetimi" "Temizlik" "Kaldır" \
+            "Otomatik güncellemeyi aç/kapat" "Çık")"
         case "$secim" in
             1) denetle ;;
             2) guncelle ;;
-            3) surumler; printf '  Kurulacak sürüm (boş = en yeni): '; read -r s || s=""; kur "$s" ;;
+            3) surumler; printf '  Kurulacak sürüm (boş = en yeni): '; read -r s <&3 || s=""; kur "$s" ;;
             4) baslat ;;
             5) evet_mi "  Program kapatılırsa ziller ÇALMAZ. Kapatılsın mı?" H && durdur ;;
             6) yedekle "" ;;
-            7) printf '  Yedek dosyası: '; read -r f || f=""; geri_yukle "$f" ;;
+            7) printf '  Yedek dosyası: '; read -r f <&3 || f=""; geri_yukle "$f" ;;
             8) sifirla ;;
             9) if [ -f "$OTOMATIK" ]; then otomatik kapat; else otomatik ac; fi ;;
             10) gunluk 40 ;;
             11) sistem ;;
             12) temizle ;;
             13) kaldir; return ;;
+            14) if [ -n "$(oto_durumu)" ]; then oto_kapat; else oto_ac; fi ;;
             *) return ;;
         esac
         [ "$EVET" = 1 ] && return
-        printf '\n%s(devam etmek için Enter)%s' "$D" "$N"; read -r _ || return
+        printf '\n%s(devam etmek için Enter)%s' "$D" "$N"; read -r _ <&3 || return
     done
 }
 
+main() {
+[ "$YARDIM" = 1 ] && { yardim; return 0; }
 komut="${1:-}"; [ $# -gt 0 ] && shift
+if [ "$OTO" = 1 ]; then
+    [ "$komut" = guncelle ] || olumcul "--otomatik yalnızca «guncelle» ile kullanılır."
+    otomatik_guncelle; return
+fi
 case "$komut" in
-    "") if [ -t 0 ]; then menu; else durum; fi ;;
+    "") if [ -z "$(kurulu_surum)" ]; then kurulum
+        elif [ "$ETKILESIMLI" = 1 ]; then menu; else durum; fi ;;
+    kurulum) kurulum ;;
+    otomatik-guncelleme) oto_guncelleme "${1:-}" ;;
     durum) durum ;;
     denetle) denetle ;;
     guncelle) guncelle ;;
@@ -497,3 +795,7 @@ case "$komut" in
     kendini-guncelle) kendini_guncelle ;;
     *) echo "Bilinmeyen komut: $komut (yardım: okulzili-yonet --yardim)" >&2; exit 2 ;;
 esac
+}
+
+# Aynı satırda «exit»: güncelleme bu dosyayı değiştirirse bash dosyanın devamını okumaya çalışmaz.
+main "$@"; exit $?

@@ -36,6 +36,7 @@ MASAUSTU="$UYGULAMALAR/okulzili.desktop"
 OTOMATIK="$AYAR_KOK/autostart/okulzili.desktop"
 SYSTEMD="$AYAR_KOK/systemd/user"
 BEKCI="okulzili-bekci"
+OTO_BIRIM="okulzili-guncelleme"         # okulzili-yonet'in otomatik güncelleme zamanlayıcısı
 ESKI_VERI="$HOME/.okul_zili"
 ARKA_PLAN="--oz-arka-plan"
 GEREKEN_GLIBC="2.39"     # paket Ubuntu 24.04'te derlenir
@@ -517,6 +518,8 @@ kur() {
         local yonet="okulzili-yonet"
         case ":$PATH:" in *":$BIN:"*) ;; *) yonet="$BIN/okulzili-yonet";; esac   # ~/.local/bin yeni oturumda yola eklenir
         bilgi "Güncelleme, yedek, kaldırma için uçbirimde: $yonet  (bütün komutlar: okulzili-yonet --yardim)"
+        [ -f "$SYSTEMD/$OTO_BIRIM.timer" ] || { var crontab && crontab -l 2>/dev/null | grep -qF "# $OTO_BIRIM"; } \
+            || bilgi "Yeni sürümlerin kendiliğinden kurulması için: $yonet otomatik-guncelleme ac"
     else
         bilgi "Kaldırmak için: bash kur.sh --kaldir"
     fi
@@ -528,9 +531,16 @@ kaldir() {
     mevcut_kurulum
     evet_mi "  Okul Zili kaldırılsın mı?" E || { bilgi "Vazgeçildi."; exit 0; }
     durdur
-    if var systemctl; then systemctl --user disable --now "$BEKCI.timer" >/dev/null 2>&1 || true; fi
+    if var systemctl; then
+        systemctl --user disable --now "$BEKCI.timer" "$OTO_BIRIM.timer" >/dev/null 2>&1 || true
+    fi
+    # okulzili-yonet'in otomatik güncellemesi (systemd yoksa crontab satırları)
+    if var crontab && crontab -l 2>/dev/null | grep -qF "# $OTO_BIRIM"; then
+        local cron; cron="$(crontab -l 2>/dev/null | grep -vF "# $OTO_BIRIM")"   # önce tamamı okunur
+        { [ -n "$cron" ] && printf '%s\n' "$cron"; true; } | crontab - || true
+    fi
     rm -f "$PROGRAM" "$SURUM_DOSYASI" "$MASAUSTU" "$SIMGELER/okulzili.png" "$OTOMATIK" "$SYSTEMD/$BEKCI.service" "$SYSTEMD/$BEKCI.timer" \
-          "$BIN/okulzili-yonet" "$BIN/.okulzili-kur.sh"
+          "$SYSTEMD/$OTO_BIRIM.service" "$SYSTEMD/$OTO_BIRIM.timer" "$BIN/okulzili-yonet" "$BIN/.okulzili-kur.sh"
     var systemctl && systemctl --user daemon-reload >/dev/null 2>&1
     var update-desktop-database && update-desktop-database "$UYGULAMALAR" >/dev/null 2>&1
     iyi "Program kaldırıldı."

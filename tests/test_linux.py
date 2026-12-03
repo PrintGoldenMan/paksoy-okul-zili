@@ -1,6 +1,7 @@
 """Linux uyumluluğu: otomatik başlatma dosyası, ses düzeyi okuma, tepsi başlığı."""
 
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -179,3 +180,51 @@ class TrayTitleTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(sys.platform.startswith("linux") and shutil.which("bash"), "yalnızca Linux")
+class YonetimAraciTests(unittest.TestCase):
+    """installer/linux/okulzili-yonet.sh: «curl … | bash» ile çalışma ve otomatik güncellemenin zil denetimi."""
+    BETIK = os.path.join(os.path.dirname(__file__), "..", "installer", "linux", "okulzili-yonet.sh")
+
+    def _bash(self, args, home, stdin=None):
+        env = dict(os.environ, HOME=home, OKULZILI_YONETICI="1", XDG_DATA_HOME=os.path.join(home, "veri"))
+        env.pop("XDG_CONFIG_HOME", None)
+        return subprocess.run(["bash", *args], input=stdin, capture_output=True, text=True, env=env, timeout=60)
+
+    def test_runs_from_pipe(self):
+        with open(self.BETIK, encoding="utf-8") as f:
+            text = f.read()
+        self.assertRegex(text, r"(?m)^YONET_SURUMU=\d+$")
+        self.assertTrue(text.rstrip().endswith('main "$@"; exit $?'))   # yarım inen betik hiçbir şey çalıştırmaz
+        with tempfile.TemporaryDirectory() as home:
+            r = self._bash(["-s", "--", "--yardim"], home, stdin=text)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("otomatik-guncelleme", r.stdout)
+
+    def test_waits_while_bell_or_ceremony_plays(self):
+        import datetime as dt
+        with open(self.BETIK, encoding="utf-8") as f:
+            text = f.read()
+        func = text[text.index("sessiz_mi() {"):]
+        func = func[:func.index("\n}\n") + 3]
+        now = dt.datetime.now()
+
+        def line(minutes_ago, msg):
+            return f"{(now - dt.timedelta(minutes=minutes_ago)):%d.%m.%Y %H:%M:%S}  INFO     {msg}\n"
+
+        cases = [
+            ([], True),
+            ([line(1, "Zil çalıyor: 08:30 Öğrenci zili")], False),
+            ([line(5, "Zil çalıyor: 08:30 Öğrenci zili")], True),
+            ([line(5, "Tören başladı: İstiklal Marşı")], False),
+            ([line(5, "Tören başladı: İstiklal Marşı"), line(4, "Tören bitti: İstiklal Marşı")], True),
+            ([line(40, "Tören başladı: İstiklal Marşı")], True),   # kapanış kaydı yok, çok eski
+            ([line(9, "Tören başladı: x"), line(2, "Tören bitti, bekleyen zil çalıyor: 08:30 x")], False),
+        ]
+        for lines, quiet in cases:
+            with self.subTest(lines=lines), tempfile.TemporaryDirectory() as home:
+                with open(os.path.join(home, "kayit.log"), "w", encoding="utf-8") as f:
+                    f.writelines(lines)
+                r = self._bash(["-c", f'VERI="{home}"\n{func}\nsessiz_mi'], home)
+                self.assertEqual(r.returncode == 0, quiet, r.stderr)

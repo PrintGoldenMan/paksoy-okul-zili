@@ -32,12 +32,20 @@ Kurmadan denemek için:  ./okulzili
 
 UÇBİRİMDEN YÖNETİM: okulzili-yonet
 ----------------------------------
+Paketi hiç indirmeden, tek komutla kurmak (ve otomatik güncellemeyi açmak) için uçbirimde:
+  curl -fsSL https://raw.githubusercontent.com/PrintGoldenMan/paksoy-okul-zili/HEAD/installer/linux/okulzili-yonet.sh | bash
+
 Kurulumla birlikte «okulzili-yonet» komutu da kurulur (~/.local/bin). Bundan sonra paketi yeniden
 indirmeniz gerekmez: kurulu sürümü ve GitHub'daki en yeni sürümü karşılaştırır, indirir, doğrular
 (SHA256) ve kurar. Yalnızca «okulzili-yonet» yazarsanız ne yapmak istediğinizi bir menüden sorar.
 (İlk kurulumdan sonra komut bulunamazsa oturumu kapatıp açın ya da ~/.local/bin/okulzili-yonet yazın.)
 
-  okulzili-yonet                    Menü
+  okulzili-yonet                    Menü (program kurulu değilse kurulum)
+  okulzili-yonet kurulum            Kur ya da güncelle, sonra otomatik güncellemeyi aç (sorarak)
+  okulzili-yonet otomatik-guncelleme ac|kapat
+                                    Yeni sürümler kendiliğinden kurulsun mu? Açılıştan 15 dakika sonra ve
+                                    6 saatte bir bakılır; zil ya da tören çalarken beklenir. Kayıtlar:
+                                    ~/.local/share/OkulZili/otomatik-guncelleme.log
   okulzili-yonet durum              Kurulu sürüm, en yeni sürüm, program açık mı, veriler
   okulzili-yonet denetle            Yeni sürüm var mı?
   okulzili-yonet guncelle           En yeni sürüme güncelle (ayarlar ve sesler korunur, önce yedeklenir)

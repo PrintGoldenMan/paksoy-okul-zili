@@ -187,13 +187,17 @@ jobs:
           echo "$V" > "$P/SURUM"                      # kur.sh sürümü programı çalıştırmadan buradan okur
           (cd "$P" && sha256sum okulzili okulzili.png okulzili-yonet.sh SURUM > SHA256SUMS)
           tar czf "dist/OkulZili-Linux-x86_64-$V.tar.gz" "$P"
+          # Paketi açmadan kurmak için betik sürüm sayfasında ayrıca durur (bash okulzili-yonet.sh)
+          cp installer/linux/okulzili-yonet.sh dist/okulzili-yonet.sh
           ls -la dist
 
       - name: Derlenen dosyaları sakla
         uses: actions/upload-artifact@v4
         with:
           name: OkulZili-Linux-${{ steps.ver.outputs.version }}
-          path: dist/OkulZili-Linux-*.tar.gz
+          path: |
+            dist/OkulZili-Linux-*.tar.gz
+            dist/okulzili-yonet.sh
 
   publish:
     needs: [build, linux]
@@ -239,3 +243,4 @@ jobs:
             dist/OkulZili-Kurulum-*.exe
             dist/OkulZili-Tasinabilir-*.exe
             dist/OkulZili-Linux-*.tar.gz
+            dist/okulzili-yonet.sh
