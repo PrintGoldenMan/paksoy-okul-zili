@@ -1,34 +1,33 @@
-## Okul Zili 1.6.2 – yalnızca Linux
+## Okul Zili 1.6.3 – yalnızca Linux
 
 Bu sürüm **yalnızca Linux** içindir (Lubuntu, Ubuntu, Mint…). Windows'ta değişiklik yok: Windows için en son sürüm
 **[1.6.0](https://github.com/PrintGoldenMan/paksoy-okul-zili/releases/tag/v1.6.0)**'dır; Windows'taki programlar bu sürümü önermez.
 
-### Bu sürümde yeni
-- **İstiklal Marşı** düğmesinin programla gelen kaydı yenilendi (yaklaşık 65 saniye). Ayarlar → Zil Sesleri → Tören Sesleri bölümünden
-  başka bir kayıt seçmediyseniz yeni kayıt kendiliğinden kullanılır; ek zillerde seçili «İstiklal Marşı» da yenisini
-  çalar. «Saygı Duruşu + İstiklal Marşı» ve zil sesi değişmedi.
+### Tek komutla kurulum (paketi indirmeden)
+Bir uçbirim (terminal) açıp şunu yapıştırın (yönetici izni gerekmez):
 
-### Güncelleme
-- **1.6.1 kuruluysa:** uçbirimde
+```sh
+curl -fsSL https://raw.githubusercontent.com/PrintGoldenMan/paksoy-okul-zili/HEAD/installer/linux/okulzili-yonet.sh | bash
+```
 
-  ```sh
-  okulzili-yonet guncelle
-  ```
+`curl` yoksa: `wget -qO- https://raw.githubusercontent.com/PrintGoldenMan/paksoy-okul-zili/HEAD/installer/linux/okulzili-yonet.sh | bash`
 
-  ya da programdaki **«Güncelleme var»** düğmesi. Ayarlar ve sesler korunur.
-- **1.6.0 ya da daha eskisi kuruluysa / ilk kurulum:** **OkulZili-Linux-x86_64-1.6.2.tar.gz** dosyasını indirip açın;
-  klasörde bir uçbirim açıp şunu yazın (yönetici izni gerekmez; eski sürüm varsa ayarlar ve sesler korunarak, önce
-  yedeklenerek güncellenir):
+Betik en yeni Linux sürümünü indirir, SHA256 ile doğrular ve kurar; program kuruluysa günceller (ayarlar ve sesler
+korunur). Sonunda **«Yeni sürümler kendiliğinden kurulsun mu?»** diye sorar.
 
-  ```sh
-  bash kur.sh
-  ```
+### Bu sürümde yeni: otomatik güncelleme
+- Açıksa bilgisayar açıldıktan 15 dakika sonra ve 6 saatte bir yeni sürüme bakılır; varsa kendiliğinden kurulur.
+- **Zil, tören (İstiklal Marşı) ya da anons çalarken beklenir.** Yeni sürüm program açıkken indirilir; program
+  yalnızca birkaç saniyeliğine kapanıp yeni sürümle yeniden açılır.
+- Açmak / kapatmak: `okulzili-yonet otomatik-guncelleme ac | kapat` (menüde de var).
+- Kayıtlar: `~/.local/share/OkulZili/otomatik-guncelleme.log` · durum: `okulzili-yonet durum`
+- Kaldırınca zamanlayıcı da silinir.
 
-  Uçbirimden tek seferde:
+Bu sayfadaki **okulzili-yonet.sh** aynı betiktir: indirip `bash okulzili-yonet.sh` yazmak da olur.
 
-  ```sh
-  curl -L https://github.com/PrintGoldenMan/paksoy-okul-zili/releases/download/v1.6.2/OkulZili-Linux-x86_64-1.6.2.tar.gz | tar xz && bash OkulZili-Linux-1.6.2/kur.sh
-  ```
+### Zaten kuruluysa
+`okulzili-yonet guncelle`, programdaki **«Güncelleme var»** düğmesi ya da yukarıdaki tek komut.
 
-Uçbirimden yönetim aracı `okulzili-yonet` için: [1.6.1 sürüm notları](https://github.com/PrintGoldenMan/paksoy-okul-zili/releases/tag/v1.6.1).
-1.6.0'daki yenilikler (Ses Testi ve diğerleri) için: [1.6.0 sürüm notları](https://github.com/PrintGoldenMan/paksoy-okul-zili/releases/tag/v1.6.0).
+Önceki sürümler: [1.6.2](https://github.com/PrintGoldenMan/paksoy-okul-zili/releases/tag/v1.6.2) (yeni İstiklal Marşı kaydı) ·
+[1.6.1](https://github.com/PrintGoldenMan/paksoy-okul-zili/releases/tag/v1.6.1) (`okulzili-yonet`) ·
+[1.6.0](https://github.com/PrintGoldenMan/paksoy-okul-zili/releases/tag/v1.6.0) (Ses Testi).
